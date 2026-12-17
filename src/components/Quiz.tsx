@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useProgress } from "@/lib/progress";
-import { speakThai } from "@/lib/exercises";
+import { speakThai, stopSpeech } from "@/lib/speech";
+import { MuteNotice, useAudioMode } from "./AudioMode";
 
 export interface QuizOption {
   id: string;
@@ -45,10 +46,30 @@ export default function Quiz({
   const [done, setDone] = useState(false);
 
   const q = queue[pos];
+  const { muted } = useAudioMode();
+  const [failed, setFailed] = useState<string | null>(null);
+  const needsSound = lessonId === "letters-tones";
 
   useEffect(() => {
-    if (q?.speak) speakThai(q.speak);
-  }, [q]);
+    if (q?.speak && !muted && !done) speakThai(q.speak, () => setFailed(q.id));
+    return stopSpeech;
+  }, [q, muted, done]);
+
+  if (needsSound && !done && (muted || failed === q.id)) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-5 px-6 text-center">
+        <h1 className="text-2xl font-bold">Tone trainer</h1>
+        <p>{muted ? "Tone practice needs audio." : "Thai audio is unavailable."}</p>
+        {muted ? <MuteNotice /> : (
+          <button className="font-bold underline" onClick={() => {
+            setFailed(null);
+            if (q.speak) speakThai(q.speak, () => setFailed(q.id));
+          }}>Try audio again</button>
+        )}
+        <button className="font-bold" onClick={onExit}>Back to letters</button>
+      </main>
+    );
+  }
 
   if (done) {
     const xp = 10 + correctFirstTry * 2;
@@ -108,11 +129,13 @@ export default function Quiz({
         {title}
       </p>
 
+      <MuteNotice />
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-5">
         <div className="flex flex-col items-center gap-4 py-8">
           <h2 className="text-center text-lg font-bold text-muted">{q.title}</h2>
           <button
-            onClick={() => q.speak && speakThai(q.speak)}
+            disabled={muted}
+            onClick={() => q.speak && speakThai(q.speak, () => setFailed(q.id))}
             className="flex flex-col items-center gap-1 rounded-3xl border-2 border-line px-12 py-6 active:scale-95"
           >
             <span className={`text-6xl font-bold ${q.mainThai ? "font-thai" : ""}`}>{q.main}</span>

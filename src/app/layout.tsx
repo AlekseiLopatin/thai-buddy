@@ -4,6 +4,7 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { ProgressProvider } from "@/lib/progress";
 import { ThemeProvider } from "@/lib/theme";
+import AudioModeProvider from "@/components/AudioMode";
 import ProgressBoundary from "@/components/ProgressBoundary";
 
 // Runs before paint so a returning dark-mode user never sees a light flash.
@@ -60,7 +61,11 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-background text-ink">
         <ThemeProvider>
           <AuthProvider>
-              <ProgressProvider><ProgressBoundary>{children}</ProgressBoundary></ProgressProvider>
+            <ProgressProvider>
+              <ProgressBoundary>
+                <AudioModeProvider>{children}</AudioModeProvider>
+              </ProgressBoundary>
+            </ProgressProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

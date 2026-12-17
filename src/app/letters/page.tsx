@@ -81,8 +81,10 @@ export default function LettersPage() {
       <main className="mx-auto w-full max-w-xl flex-1 px-4 py-5">
         <h1 className="mb-1 text-2xl font-extrabold">ก Thai script</h1>
         <p className="mb-6 text-sm text-muted">
-          Learn the letters with their English sounds, then train the 5 tones.
+          English sounds are approximations. Consonant hints describe initial sounds.
         </p>
+
+        <PronunciationGuide />
 
         {/* Consonants */}
         <Section
@@ -143,6 +145,56 @@ export default function LettersPage() {
   );
 }
 
+function PronunciationGuide() {
+  return (
+    <details className="mb-6 border-y border-line py-3">
+      <summary className="cursor-pointer py-1 font-extrabold">Pronunciation Guide</summary>
+      <div className="space-y-4 pt-3 text-sm leading-relaxed">
+        <section>
+          <h2 className="font-bold">Tone changes meaning</h2>
+          <p className="text-muted">No accent means mid tone. An accent marks the tone of the whole syllable, not stress. Hyphens separate syllables.</p>
+          <div className="mt-2 divide-y divide-line">
+            {TONES.map(tone => (
+              <button key={tone.id} type="button" onClick={() => speakThai(tone.exampleThai)}
+                className="grid w-full grid-cols-[3rem_4rem_1fr_auto] items-center py-1 text-left hover:bg-brand-soft"
+                aria-label={`Play ${tone.name} tone: ${tone.exampleRoman}`}>
+                <span lang="th" className="font-thai text-xl leading-loose">{tone.exampleThai}</span>
+                <b>{tone.exampleRoman}</b>
+                <span>{tone.name}</span>
+                <span aria-hidden="true">🔊</span>
+              </button>
+            ))}
+          </div>
+        </section>
+        <section>
+          <h2 className="font-bold">Short and long vowels</h2>
+          <p>Hold a doubled vowel longer. For example, <b>i</b> is a quick ee and <b>ii</b> is a sustained ee.</p>
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+            <dt className="font-bold">a / aa</dt><dd>ah, as in father</dd>
+            <dt className="font-bold">u / uu</dt><dd>oo, as in food</dd>
+            <dt className="font-bold">ue / uue</dt><dd>oo with unrounded lips</dd>
+            <dt className="font-bold">e / ee</dt><dd>the start of ay, held steady</dd>
+            <dt className="font-bold">ae / aae</dt><dd>a, as in cat</dd>
+            <dt className="font-bold">o / oo</dt><dd>the start of oh, held steady</dd>
+            <dt className="font-bold">aw / aaw</dt><dd>aw, as in saw</dd>
+            <dt className="font-bold">oe / ooe</dt><dd>roughly like bird without the r</dd>
+          </dl>
+          <p className="mt-2 text-muted">In ia, uea and ua, glide into ah in one syllable. Keep your lips unrounded for uea and start rounded for ua.</p>
+        </section>
+        <section>
+          <h2 className="font-bold">Listen for a puff of air</h2>
+          <p><b>g, dt, bp</b> start like the k in ski, t in stop and p in spin. Compare <b>kh, th, ph</b> in kite, top and pan. Here th is not the sound in thin, and ph is not f.</p>
+          <p className="mt-2"><b>j</b> is close to ch with less air, not the voiced j in jar. Final k, t and p stop without a burst of air.</p>
+        </section>
+        <section>
+          <h2 className="font-bold">Polite endings</h2>
+          <p>Feminine: <span lang="th" className="font-thai">ค่ะ</span> (khâ) for statements, <span lang="th" className="font-thai">คะ</span> (khá) for questions. Masculine: <span lang="th" className="font-thai">ครับ</span> (khráp) for both.</p>
+        </section>
+      </div>
+    </details>
+  );
+}
+
 function Section({
   title,
   subtitle,
@@ -168,7 +220,7 @@ function Section({
           Practice
         </button>
       </div>
-      <div className="grid grid-cols-2 gap-2">{children}</div>
+      <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">{children}</div>
     </section>
   );
 }
@@ -179,12 +231,13 @@ function LetterCard({ l }: { l: Letter }) {
       onClick={() => speakThai(l.exampleThai)}
       className="flex items-center gap-3 rounded-2xl border-2 border-line bg-surface px-3 py-2 text-left active:scale-[0.98]"
     >
-      <span className="font-thai text-3xl font-bold leading-none">{l.char}</span>
+      <span className="font-thai shrink-0 text-3xl font-bold leading-relaxed">{l.char}</span>
       <div className="min-w-0">
-        <p className="truncate text-sm font-extrabold">{l.sound}</p>
-        <p className="truncate text-xs text-muted">{l.hint}</p>
-        <p className="truncate text-xs text-muted">
-          <span className="font-thai">{l.exampleThai}</span> {l.exampleEn}
+        <p className="text-sm font-extrabold">{l.sound}</p>
+        <p className="text-xs text-muted">{l.hint}</p>
+        <p className="text-xs text-muted">
+          <span lang="th" className="font-thai text-base leading-loose text-ink">{l.exampleThai}</span>{" "}
+          {l.exampleRoman} · {l.exampleEn}
         </p>
       </div>
     </button>

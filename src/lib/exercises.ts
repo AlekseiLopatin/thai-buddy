@@ -1,11 +1,19 @@
 import { WORDS } from "@/data/words";
 import { Word } from "./types";
 
-export type Exercise =
-  | { kind: "pickImage"; word: Word; options: Word[] } // see Thai → choose picture
-  | { kind: "pickEnglish"; word: Word; options: Word[] } // see picture+Thai → choose meaning
-  | { kind: "pickThai"; word: Word; options: Word[] } // see English → choose Thai
-  | { kind: "listen"; word: Word; options: Word[] }; // hear Thai → choose Thai word
+import { dueSkills, schedules, type SrsCard, type Skill, type ReviewResult, SKILLS } from "./srs";
+
+type Kind = "pickImage" | "pickEnglish" | "pickThai" | "listen";
+export interface Exercise {
+  kind: Kind;
+  word: Word;
+  options: Word[];
+  retry?: boolean;
+}
+
+export function skillOf(kind: Kind): Skill {
+  return kind === "listen" ? "listening" : kind === "pickThai" ? "recall" : "reading";
+}
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -27,47 +35,59 @@ function options(word: Word): Word[] {
   return shuffle([word, ...distractors(word, 3)]);
 }
 
-const KINDS: Exercise["kind"][] = ["pickImage", "pickEnglish", "pickThai", "listen"];
-// Phrases/sentences don't map cleanly to a single picture — use recall + listening.
-const PHRASE_KINDS: Exercise["kind"][] = ["pickEnglish", "pickThai", "listen"];
+function exercise(word: Word, kind: Kind): Exercise {
+  return { kind, word, options: options(word) };
+}
 
-/** Build a varied, shuffled exercise set for a lesson's words. */
-export function buildExercises(words: Word[]): Exercise[] {
-  const exercises: Exercise[] = [];
-  words.forEach((word, i) => {
-    if (word.isPhrase) {
-      // Two distinct recall/listening exercises per phrase.
-      exercises.push({ kind: "pickEnglish", word, options: options(word) });
-      exercises.push({ kind: PHRASE_KINDS[(i % 2) + 1], word, options: options(word) } as Exercise);
-    } else {
-      // First touch of a word: recognize the picture. Second: a rotating kind.
-      exercises.push({ kind: "pickImage", word, options: options(word) });
-      const kind = KINDS[(i + 1) % KINDS.length];
-      exercises.push({ kind, word, options: options(word) } as Exercise);
-    }
+export function buildExercises(words: Word[], cards: Record<string, SrsCard> = {}): Exercise[] {
+  const order = shuffle(words);
+  const first = order.map(word => exercise(word, word.isPhrase ? "pickEnglish" : "pickImage"));
+  const second = order.map((word, i) => {
+    const { listening, recall } = schedules(cards[word.id]);
+    const listen = listening?.due === recall?.due ? i % 2 === 0
+      : (listening?.due ?? 0) < (recall?.due ?? 0);
+    return exercise(word, listen ? "listen" : "pickThai");
   });
-  return shuffle(exercises);
+  // Keep the same distance between the two encounters for every word.
+  return [...first, ...second];
 }
 
-let thaiVoice: SpeechSynthesisVoice | null = null;
-
-function pickThaiVoice(): SpeechSynthesisVoice | null {
-  if (typeof window === "undefined" || !window.speechSynthesis) return null;
-  if (thaiVoice) return thaiVoice;
-  const voices = window.speechSynthesis.getVoices();
-  thaiVoice = voices.find((v) => v.lang?.toLowerCase().startsWith("th")) ?? null;
-  return thaiVoice;
+export function reviewExercises(words: Word[], cards: Record<string, SrsCard>, now: number): Exercise[] {
+  const kinds: Record<Skill, Kind> = { reading: "pickEnglish", listening: "listen", recall: "pickThai" };
+  return SKILLS.flatMap(skill => words.filter(word => dueSkills(cards[word.id], now).includes(skill))
+    .map(word => exercise(word, kinds[skill])));
 }
 
-/** Speak Thai text via the browser. No-op (returns false) if unsupported. */
-export function speakThai(text: string): boolean {
-  if (typeof window === "undefined" || !window.speechSynthesis) return false;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "th-TH";
-  const v = pickThaiVoice();
-  if (v) u.voice = v;
-  u.rate = 0.85;
-  window.speechSynthesis.speak(u);
-  return true;
+export function replaceListening(queue: Exercise[], pos: number): Exercise[] {
+  return queue.map((ex, i) => i === pos && ex.kind === "listen"
+    ? { ...ex, kind: "pickEnglish", options: shuffle(ex.options) } : ex);
 }
+
+export function retryLater(queue: Exercise[], pos: number): Exercise[] {
+  const ex = queue[pos];
+  const next = [...queue];
+  const retry = { ...ex, retry: true, options: shuffle(ex.options) };
+  // If another prompt for this word is nearby, leave room beyond it.
+  const index = [4, 3, 5].map(gap => pos + gap + 1)
+    .find(i => i <= next.length && next[i - 1].word.id !== ex.word.id && next[i]?.word.id !== ex.word.id)
+    ?? Math.min(pos + 4, next.length);
+  next.splice(index, 0, retry);
+  return next;
+}
+
+export function lessonStats(results: ReviewResult[]) {
+  const missed = new Set(results.filter(r => !r.correct).map(r => r.wordId));
+  const words = new Set(results.map(r => r.wordId));
+  const correct = results.filter(r => r.correct).length;
+  return {
+    xp: 10 + 2 * (words.size - missed.size),
+    accuracy: results.length ? Math.round(100 * correct / results.length) : 0,
+    review: missed.size,
+    breakdown: SKILLS.map(skill => {
+      const attempts = results.filter(r => r.skill === skill);
+      return { skill, total: attempts.length, correct: attempts.filter(r => r.correct).length };
+    }),
+  };
+}
+
+export { speakThai } from "./speech";

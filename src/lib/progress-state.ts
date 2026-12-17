@@ -1,8 +1,9 @@
 import { ALL_LESSONS } from "../data/curriculum";
 import type { Gender, Level } from "./types";
 
-export interface SrsCard { box: number; due: number }
-export interface ReviewResult { wordId: string; correct: boolean }
+import { mergeCard, parseCard, scheduleReviews, type SrsCard, type ReviewResult } from "./srs";
+export type { SrsCard, ReviewResult } from "./srs";
+
 export interface ProgressState {
   name: string | null;
   gender: Gender;
@@ -44,11 +45,8 @@ export function normalizeProgress(value: unknown): ProgressState {
   const level = count(v.level, 1);
   const srs: Record<string, SrsCard> = Object.create(null);
   for (const [id, raw] of Object.entries(object(v.srs))) {
-    const card = object(raw);
-    if (Number.isInteger(card.box) && Number(card.box) >= 1 && Number(card.box) <= 6 &&
-        typeof card.due === "number" && Number.isFinite(card.due) && card.due >= 0) {
-      srs[id] = { box: Number(card.box), due: card.due };
-    }
+    const card = parseCard(raw);
+    if (card) srs[id] = card;
   }
   const completedLessons = Array.isArray(v.completedLessons)
     ? [...new Set(v.completedLessons.filter((x): x is string => typeof x === "string" && x.length < 100))] : [];
@@ -71,13 +69,7 @@ export function refreshDay(s: ProgressState, now = new Date()): ProgressState {
 }
 
 export function reviewProgress(s: ProgressState, results: ReviewResult[], now = Date.now()): ProgressState {
-  const days = [0, 0, 1, 3, 7, 16, 35];
-  const srs = { ...s.srs };
-  for (const { wordId, correct } of [...new Map(results.map(r => [r.wordId, r])).values()]) {
-    const box = correct ? Math.min((srs[wordId]?.box ?? 0) + 1, 6) : 1;
-    srs[wordId] = { box, due: now + days[box] * 86_400_000 };
-  }
-  return { ...s, srs };
+  return { ...s, srs: scheduleReviews(s.srs, results, now) };
 }
 
 export function finishLesson(s: ProgressState, lessonId: string, xp: number, results: ReviewResult[], now = new Date()): ProgressState {
@@ -90,10 +82,10 @@ export function finishLesson(s: ProgressState, lessonId: string, xp: number, res
 }
 
 /** Idempotent import: never add XP twice or postpone an already-due review. */
-export function mergeProgress(account: ProgressState, incoming: ProgressState): ProgressState {
+export function mergeProgress(account: ProgressState, incoming: ProgressState, accountConflict = false): ProgressState {
   const srs = { ...account.srs };
   for (const [id, card] of Object.entries(incoming.srs)) {
-    srs[id] = srs[id] ? { box: Math.min(srs[id].box, card.box), due: Math.min(srs[id].due, card.due) } : { ...card };
+    srs[id] = srs[id] ? mergeCard(srs[id], card, accountConflict) : { ...card };
   }
   const recent = (account.lastActiveDate ?? "") >= (incoming.lastActiveDate ?? "") ? account : incoming;
   const sameDay = account.todayDate === incoming.todayDate;
@@ -114,7 +106,7 @@ export interface XpAward { id: string; xp: number; day: string }
 /** The same session can be replayed after a lost response or a second conflict. */
 export function mergeAccountProgress(remote: ProgressState, local: ProgressState,
   credited: readonly string[] | undefined, pending: readonly XpAward[]) {
-  const merged = mergeProgress(remote, local);
+  const merged = mergeProgress(remote, local, true);
   if (!credited || !pending.length) return merged;
   const seen = new Set(credited);
   let total = remote.xp;
@@ -137,6 +129,6 @@ export function hasProgress(s: ProgressState): boolean {
   return s.placed || s.xp > 0 || s.completedLessons.length > 0 || Object.keys(s.srs).length > 0;
 }
 
-export function dueWordIds(srs: Record<string, SrsCard>): string[] {
-  return Object.entries(srs).filter(([, c]) => c.due <= Date.now()).sort((a, b) => a[1].due - b[1].due).map(([id]) => id);
+export function dueWordIds(srs: Record<string, SrsCard>, now = Date.now()): string[] {
+  return Object.entries(srs).filter(([, c]) => c.due <= now).sort((a, b) => a[1].due - b[1].due).map(([id]) => id);
 }

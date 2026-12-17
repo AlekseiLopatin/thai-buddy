@@ -2,6 +2,7 @@
 
 import { useProgress } from "@/lib/progress";
 import { LEVELS } from "@/lib/types";
+import { MuteNotice } from "./AudioMode";
 import ThemeToggle from "./ThemeToggle";
 import { useAuth } from "@/lib/auth";
 import Link from "next/link";
@@ -32,6 +33,7 @@ export default function TopBar() {
         <SyncStatus />
         {!user && configured && <Link href="/" onClick={openSignIn} className="shrink-0 text-sm font-bold underline">Sign in</Link>}
       </div>
+      <MuteNotice />
     </header>
   );
 }

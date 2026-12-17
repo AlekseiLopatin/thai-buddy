@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import TopBar from "@/components/TopBar";
@@ -11,6 +11,17 @@ import { UNITS } from "@/data/curriculum";
 export default function Learn() {
   const { state, hydrated } = useProgress();
   const router = useRouter();
+
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const refresh = () => setNow(Date.now());
+    const timer = setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
 
   // Guard: send unplaced/unnamed users back to onboarding.
   useEffect(() => {
@@ -26,7 +37,7 @@ export default function Learn() {
   // Daily goal progress
   const goalPct = Math.min(100, Math.round((state.todayXp / state.dailyGoal) * 100));
 
-  const dueCount = dueWordIds(state.srs).length;
+  const dueCount = dueWordIds(state.srs, now).length;
 
   return (
     <div className="flex min-h-screen flex-col">

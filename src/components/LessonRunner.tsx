@@ -1,55 +1,72 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { buildExercises, Exercise, speakThai } from "@/lib/exercises";
+import { buildExercises, Exercise, lessonStats, replaceListening, retryLater, reviewExercises, skillOf } from "@/lib/exercises";
+import { speakThai, stopSpeech } from "@/lib/speech";
+import { MuteNotice, useAudioMode } from "./AudioMode";
 import { ReviewResult, useProgress } from "@/lib/progress";
 import { Gender, Word } from "@/lib/types";
 import { displayThai } from "@/lib/polite";
 import { SyncStatus } from "./ProgressBoundary";
 
-type Phase = "teach" | "quiz" | "done";
+type Phase = "teach" | "quiz";
 
 export default function LessonRunner({
   words,
   lessonId,
   title,
   teach,
+  reviewAt,
 }: {
   words: Word[];
   lessonId?: string;
   title: string;
   teach: boolean;
+  reviewAt?: number;
 }) {
   const router = useRouter();
   const { state, completeLesson } = useProgress();
   const [sessionId] = useState(() => crypto.randomUUID());
   const gender = state.gender;
 
-  const initialQueue = useMemo(() => buildExercises(words), [words]);
+  const { muted, mute } = useAudioMode();
 
   const [phase, setPhase] = useState<Phase>(teach ? "teach" : "quiz");
   const [teachIdx, setTeachIdx] = useState(0);
-  const [queue, setQueue] = useState<Exercise[]>(initialQueue);
+  const [queue, setQueue] = useState<Exercise[]>(() => {
+    const initial = reviewAt === undefined ? buildExercises(words, state.srs) : reviewExercises(words, state.srs, reviewAt);
+    return muted ? replaceListening(initial, 0) : initial;
+  });
   const [pos, setPos] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
 
-  // First-attempt tracking drives both XP and spaced-repetition scheduling.
-  const attempted = useRef<Set<string>>(new Set());
+  const [skipOpen, setSkipOpen] = useState(false);
+  const [audioError, setAudioError] = useState(false);
   const [results, setResults] = useState<ReviewResult[]>([]);
   const [done, setDone] = useState(false);
 
   const ex = queue[pos];
 
-  // Speak on the listening prompt and when teaching a new word (polite form).
+  const teachingText = phase === "teach" ? displayThai(words[teachIdx], gender).thai : null;
+  const listening = phase === "quiz" && !done && !checked && ex.kind === "listen";
+
   useEffect(() => {
-    if (phase === "quiz" && ex?.kind === "listen") speakThai(displayThai(ex.word, gender).thai);
-  }, [phase, ex, gender]);
-  useEffect(() => {
-    const w = words[teachIdx];
-    if (phase === "teach" && w) speakThai(displayThai(w, gender).thai);
-  }, [phase, teachIdx, words, gender]);
+    if (muted) return;
+    if (teachingText) speakThai(teachingText);
+    else if (listening) speakThai(displayThai(ex.word, gender).thai, () => setAudioError(true));
+    return stopSpeech;
+  }, [teachingText, ex, gender, muted, listening]);
+
+  function readInstead(pause: boolean) {
+    stopSpeech();
+    if (pause) mute();
+    setQueue(q => replaceListening(q, pos));
+    setSelected(null);
+    setAudioError(false);
+    setSkipOpen(false);
+  }
 
   // ---- Teach phase (TEFL "presentation"): meet each word before practice ----
   if (phase === "teach") {
@@ -61,17 +78,19 @@ export default function LessonRunner({
         <div className="flex flex-1 flex-col items-center justify-center gap-6">
           <p className="text-sm font-bold uppercase tracking-wide text-muted">New word</p>
           <button
+            disabled={muted}
             onClick={() => speakThai(d.thai)}
-            className="flex flex-col items-center gap-3 rounded-3xl border-2 border-line px-10 py-8 active:scale-95"
+            className="flex max-w-full flex-col items-center gap-3 rounded-3xl border-2 border-line px-5 py-6 sm:px-10 sm:py-8 active:scale-95"
           >
-            <span className="text-7xl">{w.emoji}</span>
+            <span className={w.category === "Numbers" ? "text-3xl font-bold sm:text-5xl" : "text-7xl"}>{w.emoji}</span>
             <span className="font-thai text-4xl font-bold leading-relaxed">{d.thai}</span>
-            <span className="text-base text-muted">{d.roman} 🔊</span>
-            <span className="text-xl font-extrabold capitalize">{w.en}</span>
+            <span className="text-base text-muted">{d.roman} {!muted && "🔊"}</span>
+            <span className="text-xl font-extrabold">{w.en}</span>
           </button>
+          {w.usage && <p className="max-w-sm pb-4 text-center text-sm leading-relaxed text-muted">{w.usage}</p>}
         </div>
         <Footer>
-          <span className="text-sm text-muted">Tap the card to hear it</span>
+          <span className="text-sm text-muted">{muted ? "Reading mode" : "Tap the card to hear it"}</span>
           <PrimaryBtn
             onClick={() => (last ? setPhase("quiz") : setTeachIdx((i) => i + 1))}
           >
@@ -84,17 +103,26 @@ export default function LessonRunner({
 
   // ---- Done ----
   if (done) {
-    const firstTry = results;
-    const correct = firstTry.filter((r) => r.correct).length;
-    const xpEarned = 10 + correct * 2;
+    const stats = lessonStats(results);
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-5 px-6 text-center">
         <span className="text-7xl">🌟</span>
         <h1 className="text-3xl font-extrabold">Great job!</h1>
         <div className="flex gap-3">
-          <Stat label="XP" value={`+${xpEarned}`} color="text-gold" />
-          <Stat label="Accuracy" value={`${correct}/${firstTry.length}`} color="text-brand" />
+          <Stat label="XP" value={`+${stats.xp}`} color="text-gold" />
+          <Stat label="First-try accuracy" value={`${stats.accuracy}%`} color="text-brand" />
         </div>
+        <dl className="w-full max-w-xs divide-y divide-line text-left text-sm">
+          {stats.breakdown.map(({ skill, correct, total }) => (
+            <div key={skill} className="flex justify-between py-3">
+              <dt className="capitalize">{skill}</dt>
+              <dd className={total ? "font-bold" : "text-muted"}>{total ? `${correct}/${total}` : "Not assessed"}</dd>
+            </div>
+          ))}
+          <div className="flex justify-between py-3">
+            <dt>Words to review</dt><dd className="font-bold">{stats.review}</dd>
+          </div>
+        </dl>
         <button
           onClick={() => {
             router.replace("/learn");
@@ -114,23 +142,24 @@ export default function LessonRunner({
     if (selected === null) return;
     setChecked(true);
     const correct = selected === ex.word.id;
-    // Record only the first attempt of each word for XP + SRS.
-    if (!attempted.current.has(ex.word.id)) {
-      attempted.current.add(ex.word.id);
-      setResults((r) => [...r, { wordId: ex.word.id, correct }]);
+    // Record each independent exercise once, never its prompted corrections.
+    if (!ex.retry) {
+      const result = { wordId: ex.word.id, skill: skillOf(ex.kind), correct, at: Date.now() };
+      setResults(r => [...r, result]);
     }
-    // Recycle missed items to the end of the queue (mastery, not punishment).
-    if (!correct) {
-      setQueue((q) => [...q, { ...ex, options: shuffle(ex.options) }]);
-    }
+    if (!correct) setQueue(q => retryLater(q, pos));
+    setAudioError(false);
+    setSkipOpen(false);
   }
 
   function next() {
     if (pos + 1 >= queue.length) {
-      completeLesson(lessonId ?? "__review__", 10 + results.filter(r => r.correct).length * 2, sessionId, results);
+      completeLesson(lessonId ?? "__review__", lessonStats(results).xp, sessionId, results);
       setDone(true);
     }
     else {
+      // Resolve the next prompt before showing it, and keep it stable if mute expires.
+      if (muted && queue[pos + 1].kind === "listen") setQueue(replaceListening(queue, pos + 1));
       setPos(pos + 1);
       setSelected(null);
       setChecked(false);
@@ -150,7 +179,25 @@ export default function LessonRunner({
       }
       onExit={() => router.replace("/learn")}
     >
-      <Prompt ex={ex} gender={gender} />
+      <Prompt ex={ex} gender={gender} onReplay={() => {
+        setAudioError(false);
+        speakThai(displayThai(ex.word, gender).thai, () => setAudioError(true));
+      }} />
+      {listening && !muted && (
+        <div className="mb-4 flex flex-col items-center gap-2 text-center text-sm">
+          {audioError && <p role="alert">Thai audio is unavailable. Try replaying or switch to reading.</p>}
+          {skipOpen || audioError ? (
+            <div className="flex flex-wrap justify-center gap-2">
+              <button className="rounded-xl border border-line bg-surface px-3 py-3 font-bold" onClick={() => readInstead(false)}>Skip this exercise</button>
+              <button className="rounded-xl border border-line bg-surface px-3 py-3 font-bold" onClick={() => readInstead(true)}>Mute for 15 minutes</button>
+            </div>
+          ) : (
+            <button className="px-4 py-2 font-semibold underline" onClick={() => { stopSpeech(); setSkipOpen(true); }}>
+              I can&apos;t listen right now
+            </button>
+          )}
+        </div>
+      )}
       <Options ex={ex} gender={gender} selected={selected} checked={checked} onSelect={setSelected} />
       <Footer tone={checked ? (isCorrect ? "good" : "bad") : "neutral"}>
         {checked ? (
@@ -163,7 +210,7 @@ export default function LessonRunner({
         {checked ? (
           <PrimaryBtn onClick={next}>Continue</PrimaryBtn>
         ) : (
-          <PrimaryBtn onClick={check} disabled={selected === null}>
+          <PrimaryBtn onClick={check} disabled={selected === null || (listening && audioError)}>
             Check
           </PrimaryBtn>
         )}
@@ -172,28 +219,19 @@ export default function LessonRunner({
   );
 }
 
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-/* ---------------- prompt + options ---------------- */
-
-function Prompt({ ex, gender }: { ex: Exercise; gender: Gender }) {
+function Prompt({ ex, gender, onReplay }: { ex: Exercise; gender: Gender; onReplay: () => void }) {
+  const { muted } = useAudioMode();
   const d = displayThai(ex.word, gender);
   if (ex.kind === "pickImage") {
     return (
       <PromptShell title="Tap the matching picture">
         <button
+          disabled={muted}
           onClick={() => speakThai(d.thai)}
           className="flex flex-col items-center gap-1 rounded-3xl border-2 border-line px-10 py-6 active:scale-95"
         >
           <span className="font-thai text-5xl font-bold leading-relaxed">{d.thai}</span>
-          <span className="text-sm text-muted">{d.roman} 🔊</span>
+          <span className="text-sm text-muted">{d.roman} {!muted && "🔊"}</span>
         </button>
       </PromptShell>
     );
@@ -201,10 +239,7 @@ function Prompt({ ex, gender }: { ex: Exercise; gender: Gender }) {
   if (ex.kind === "pickEnglish") {
     return (
       <PromptShell title="What does this mean?">
-        <div className="flex flex-col items-center gap-2">
-          <span className="text-7xl">{ex.word.emoji}</span>
-          <span className="font-thai text-3xl font-bold">{d.thai}</span>
-        </div>
+        <span lang="th" className="font-thai text-center text-4xl font-bold leading-relaxed">{d.thai}</span>
       </PromptShell>
     );
   }
@@ -212,7 +247,7 @@ function Prompt({ ex, gender }: { ex: Exercise; gender: Gender }) {
     return (
       <PromptShell title="Choose the Thai word">
         <div className="flex flex-col items-center gap-2">
-          <span className="text-7xl">{ex.word.emoji}</span>
+          <span className={ex.word.category === "Numbers" ? "text-3xl font-bold sm:text-5xl" : "text-7xl"}>{ex.word.emoji}</span>
           <span className="text-3xl font-extrabold capitalize">{ex.word.en}</span>
         </div>
       </PromptShell>
@@ -221,8 +256,8 @@ function Prompt({ ex, gender }: { ex: Exercise; gender: Gender }) {
   return (
     <PromptShell title="What did you hear?">
       <button
-        onClick={() => speakThai(d.thai)}
-        className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-brand bg-brand-soft text-5xl active:scale-95"
+        onClick={onReplay}
+        className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-brand bg-brand-soft text-5xl active:scale-95"
         aria-label="Play audio"
       >
         🔊
@@ -270,8 +305,8 @@ function Options({
             {/* Pictures always carry an English label so icons are never ambiguous. */}
             {ex.kind === "pickImage" && (
               <>
-                <span className="text-5xl">{opt.emoji}</span>
-                <span className="text-sm font-bold capitalize text-muted">{opt.en}</span>
+                <span className={opt.category === "Numbers" ? "text-lg tabular-nums sm:text-3xl" : "text-5xl"}>{opt.emoji}</span>
+                <span className="max-w-full text-sm font-bold capitalize text-muted [overflow-wrap:anywhere]">{opt.en}</span>
               </>
             )}
             {ex.kind === "pickEnglish" && <span className="capitalize">{opt.en}</span>}
@@ -310,7 +345,8 @@ function Shell({
         </button>
         {top}
       </div>
-      <p className="mx-auto -mt-2 w-full max-w-xl px-5 text-xs font-bold uppercase tracking-wide text-muted">
+      <MuteNotice />
+      <p className="mx-auto mt-1 w-full max-w-xl px-5 text-xs font-bold uppercase tracking-wide text-muted">
         {title}
       </p>
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-5">{children}</main>
@@ -337,7 +373,7 @@ function Footer({
   const border =
     tone === "good" ? "border-brand bg-brand-soft" : tone === "bad" ? "border-danger bg-error-soft" : "border-line";
   return (
-    <footer className={`sticky bottom-0 border-t-2 ${border}`}>
+    <footer className={`sticky bottom-0 border-t-2 bg-background ${border}`}>
       <div className="mx-auto flex max-w-xl items-center justify-between gap-4 px-5 py-4">
         {children}
       </div>
@@ -378,7 +414,7 @@ function TeachProgress({ idx, total }: { idx: number; total: number }) {
 
 function Stat({ label, value, color }: { label: string; value: string; color: string }) {
   return (
-    <div className="rounded-2xl border-2 border-line px-6 py-3">
+    <div className="rounded-2xl border-2 border-line px-4 py-3">
       <p className="text-xs font-bold uppercase text-muted">{label}</p>
       <p className={`text-2xl font-extrabold ${color}`}>{value}</p>
     </div>

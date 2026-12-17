@@ -19,6 +19,7 @@ export interface Word {
   emoji: string; // the "simple picture" (open-source glyph, not AI-generated)
   category: string;
   level: Level;
+  usage?: string; // context shown only while learning the word
   isPhrase?: boolean; // multi-word phrase/sentence — skip picture-matching, favor recall
   /**
    * If set, this is a standalone utterance that takes a polite ending.
