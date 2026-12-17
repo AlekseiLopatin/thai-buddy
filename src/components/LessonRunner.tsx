@@ -65,7 +65,7 @@ export default function LessonRunner({
             className="flex flex-col items-center gap-3 rounded-3xl border-2 border-line px-10 py-8 active:scale-95"
           >
             <span className="text-7xl">{w.emoji}</span>
-            <span className="font-thai text-4xl font-bold">{d.thai}</span>
+            <span className="font-thai text-4xl font-bold leading-relaxed">{d.thai}</span>
             <span className="text-base text-muted">{d.roman} 🔊</span>
             <span className="text-xl font-extrabold capitalize">{w.en}</span>
           </button>
@@ -192,7 +192,7 @@ function Prompt({ ex, gender }: { ex: Exercise; gender: Gender }) {
           onClick={() => speakThai(d.thai)}
           className="flex flex-col items-center gap-1 rounded-3xl border-2 border-line px-10 py-6 active:scale-95"
         >
-          <span className="font-thai text-5xl font-bold">{d.thai}</span>
+          <span className="font-thai text-5xl font-bold leading-relaxed">{d.thai}</span>
           <span className="text-sm text-muted">{d.roman} 🔊</span>
         </button>
       </PromptShell>

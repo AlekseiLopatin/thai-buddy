@@ -114,7 +114,7 @@ export default function Diagnostic() {
           className="flex flex-col items-center gap-1 rounded-3xl border-2 border-line px-10 py-6 active:scale-95"
           title="Tap to hear it"
         >
-          <span className="font-thai text-5xl font-bold">{displayThai(q.word, state.gender).thai}</span>
+          <span className="font-thai text-5xl font-bold leading-relaxed">{displayThai(q.word, state.gender).thai}</span>
           <span className="text-sm text-muted">{displayThai(q.word, state.gender).roman} 🔊</span>
         </button>
 
