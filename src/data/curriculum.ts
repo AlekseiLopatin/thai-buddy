@@ -57,7 +57,9 @@ function buildUnits(): Unit[] {
       title: `${category} ${i + 1}`,
       emoji: meta.emoji,
       level,
-      wordIds: group.map((w) => w.id),
+      // Revisit earlier vocabulary in short final chunks without moving lesson IDs.
+      wordIds: [...group, ...words.slice(0, i * LESSON_SIZE).reverse().slice(0, Math.max(0, 3 - group.length))]
+        .map((w) => w.id),
     }));
     return {
       id: category.toLowerCase(),

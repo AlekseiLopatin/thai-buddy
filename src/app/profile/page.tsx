@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import BottomNav from "@/components/BottomNav";
@@ -10,9 +11,11 @@ import ThemeToggle from "@/components/ThemeToggle";
 import GenderChoice from "@/components/GenderChoice";
 import { ALL_LESSONS } from "@/data/curriculum";
 import { LEVELS } from "@/lib/types";
+import { SyncStatus } from "@/components/ProgressBoundary";
 
 export default function Profile() {
-  const { state, hydrated, reset, username, setGender } = useProgress();
+  const { state, hydrated, reset, username, setGender, status, openSignIn } = useProgress();
+  const [error, setError] = useState<string | null>(null);
   const { configured, user, signOut } = useAuth();
   const router = useRouter();
 
@@ -45,7 +48,7 @@ export default function Profile() {
         <div className="mb-6 grid grid-cols-2 gap-3">
           <Card icon="🔥" value={state.streak} label="Day streak" />
           <Card icon="⚡" value={state.xp} label="Total XP" />
-          <Card icon="✅" value={`${state.completedLessons.length}/${totalLessons}`} label="Lessons done" />
+          <Card icon="✅" value={`${ALL_LESSONS.filter(l => state.completedLessons.includes(l.id)).length}/${totalLessons}`} label="Lessons done" />
           <Card icon="🎯" value={`${state.dailyGoal}`} label="Daily goal (XP)" />
         </div>
 
@@ -64,9 +67,14 @@ export default function Profile() {
         <div className="flex flex-col gap-3">
           {configured && user ? (
             <button
+              disabled={status !== "saved"}
               onClick={async () => {
-                await signOut();
-                router.replace("/");
+                setError(null);
+                try {
+                  const result = await signOut();
+                  if (result.error) setError(result.error);
+                  else router.replace("/");
+                } catch { setError("Sign out failed. Please try again."); }
               }}
               className="btn-3d w-full rounded-2xl border-line bg-surface px-6 py-3 font-bold"
             >
@@ -86,10 +94,9 @@ export default function Profile() {
             </button>
           )}
         </div>
-
-        <p className="mt-4 text-center text-xs text-muted">
-          {configured ? "Progress syncs to your account." : "Local mode — progress is stored on this device."}
-        </p>
+        {error && <p role="alert" className="mt-4 text-danger">{error}</p>}
+        <div className="mt-4"><SyncStatus /></div>
+        {!user && configured && <Link href="/" onClick={openSignIn} className="mt-4 block text-center underline">Sign in to save your progress online</Link>}
       </main>
       <BottomNav />
     </div>

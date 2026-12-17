@@ -3,9 +3,13 @@
 import { useProgress } from "@/lib/progress";
 import { LEVELS } from "@/lib/types";
 import ThemeToggle from "./ThemeToggle";
+import { useAuth } from "@/lib/auth";
+import Link from "next/link";
+import { SyncStatus } from "./ProgressBoundary";
 
 export default function TopBar() {
-  const { state } = useProgress();
+  const { state, openSignIn } = useProgress();
+  const { user, configured } = useAuth();
   const levelName = LEVELS.find((l) => l.id === state.level)?.name ?? "Beginner";
 
   return (
@@ -23,6 +27,10 @@ export default function TopBar() {
           </span>
           <ThemeToggle />
         </div>
+      </div>
+      <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 pb-2">
+        <SyncStatus />
+        {!user && configured && <Link href="/" onClick={openSignIn} className="shrink-0 text-sm font-bold underline">Sign in</Link>}
       </div>
     </header>
   );

@@ -6,7 +6,7 @@ import Link from "next/link";
 import TopBar from "@/components/TopBar";
 import BottomNav from "@/components/BottomNav";
 import { dueWordIds, useProgress } from "@/lib/progress";
-import { unitsForLevel } from "@/data/curriculum";
+import { UNITS } from "@/data/curriculum";
 
 export default function Learn() {
   const { state, hydrated } = useProgress();
@@ -19,15 +19,9 @@ export default function Learn() {
 
   if (!hydrated || !state.placed) return null;
 
-  const units = unitsForLevel(state.level);
-  const order = units.flatMap((u) => u.lessons.map((l) => l.id));
+  const units = UNITS;
   const completed = new Set(state.completedLessons);
 
-  const isUnlocked = (lessonId: string) => {
-    const i = order.indexOf(lessonId);
-    if (i <= 0) return true;
-    return completed.has(order[i - 1]);
-  };
 
   // Daily goal progress
   const goalPct = Math.min(100, Math.round((state.todayXp / state.dailyGoal) * 100));
@@ -84,7 +78,6 @@ export default function Learn() {
             <div className="flex flex-col items-center gap-4">
               {unit.lessons.map((lesson, i) => {
                 const isDone = completed.has(lesson.id);
-                const unlocked = isUnlocked(lesson.id);
                 const offset = ["translate-x-0", "translate-x-16", "-translate-x-16"][i % 3];
                 return (
                   <div key={lesson.id} className={offset}>
@@ -92,7 +85,6 @@ export default function Learn() {
                       href={`/lesson/${lesson.id}`}
                       emoji={lesson.emoji}
                       done={isDone}
-                      unlocked={unlocked}
                       color={unit.color}
                       label={lesson.title}
                     />
@@ -104,7 +96,7 @@ export default function Learn() {
         ))}
 
         <p className="pb-4 text-center text-sm text-muted">
-          More levels unlock as you climb. 🚀
+          All lessons are available. Your current level is {state.level}.
         </p>
       </main>
 
@@ -117,34 +109,31 @@ function LessonNode({
   href,
   emoji,
   done,
-  unlocked,
   color,
   label,
 }: {
   href: string;
   emoji: string;
   done: boolean;
-  unlocked: boolean;
   color: string;
   label: string;
 }) {
-  const ring = done ? "var(--accent)" : unlocked ? color : "var(--line)";
+  const ring = done ? "var(--accent)" : color;
   const content = (
     <div className="flex flex-col items-center gap-1">
       <div
         className="btn-3d flex h-20 w-20 items-center justify-center rounded-full text-4xl shadow-sm"
         style={{
-          backgroundColor: unlocked ? "var(--surface)" : "var(--elevated)",
+          backgroundColor: "var(--surface)",
           border: `5px solid ${ring}`,
           borderBottomWidth: 8,
         }}
       >
-        {done ? "⭐" : unlocked ? emoji : "🔒"}
+        {done ? "⭐" : emoji}
       </div>
       <span className="text-xs font-bold text-muted">{label}</span>
     </div>
   );
-  if (!unlocked) return <div className="opacity-70">{content}</div>;
   return (
     <Link href={href} aria-label={label}>
       {content}

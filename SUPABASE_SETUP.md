@@ -1,5 +1,21 @@
 # Supabase setup (auth + friends)
 
+> **New project:** run only [setup.sql](supabase/setup.sql), once, before the first signup.
+> **Existing private profiles** (including earlier versions of setup.sql): apply only
+> [20261217_xp_sessions.sql](supabase/migrations/20261217_xp_sessions.sql) as database owner.
+> **Legacy schema.sql without public_profiles:** apply [the privacy migration](supabase/migrations/20261216_progress_friends.sql)
+> first, then the XP migration.
+> Never rerun the old schema afterwards: it would reopen private profile reads.
+> Do not deploy this client against the old policies or keep older clients writing during rollout.
+> Back up before any live change. Verify on a separate test project first.
+>
+> The privacy migration stops on self-links or duplicate pairs. Review these rows before retrying;
+> no automatic deletion is performed. Check for additional custom policies and grants.
+> Local `npm test` uses an in-memory PostgreSQL instance with simulated auth, not a hosted project.
+> Verify real email confirmation, OAuth, recovery and cross-device saves separately.
+> Guest history remains on this browser. Imports require confirmation, combine lessons and
+> use the higher XP, not the sum. XP is client reported, not a verified competitive score.
+
 The app runs in **local mode** until you do this. Takes ~5 minutes.
 
 ## 1. Create a project
@@ -8,27 +24,28 @@ The app runs in **local mode** until you do this. Takes ~5 minutes.
 
 ## 2. Add your keys
 1. In the dashboard: **Project Settings → API**.
-2. Copy **Project URL** and the **anon / public** key.
+2. Copy **Project URL** and the **publishable** key (the app still uses the ANON_KEY variable name).
 3. Paste them into `.env.local` in this project:
    ```
    NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGci...
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
    ```
 4. Restart the dev server (`npm run dev`) so Next.js picks up the env vars.
 
 ## 3. Create the database tables
 1. Dashboard → **SQL Editor → New query**.
-2. Paste the contents of [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
+2. **Fresh databases only:** paste all of [`supabase/setup.sql`](supabase/setup.sql) and click **Run** once.
    This creates `profiles` + `friendships`, row-level-security policies, and a
    trigger that makes a profile row automatically on signup.
+3. Confirm that `profiles`, `friendships` and the `public_profiles` view exist. For a fresh install, verify `profiles.xp_sessions` exists. No additional migration is needed.
 
 ## 4. Auth settings
-- **Email/password** works out of the box. (Optionally turn *off* "Confirm email"
-  under **Authentication → Providers → Email** for faster local testing.)
-- Under **Authentication → URL Configuration**, set:
-  - **Site URL**: `http://localhost:3000`
-  - **Redirect URLs**: add `http://localhost:3000/auth/callback`
-    (and your production URL + `/auth/callback` later).
+- Enable email and password sign-in and email confirmation.
+- Set **Site URL** to the live app origin (or `http://localhost:3000` for local-only testing).
+- Allow both redirect URLs for each environment:
+  - `http://localhost:3000/auth/callback`
+  - `http://localhost:3000/auth/callback?next=/reset-password`
+- Open email links in the browser where you requested them. Never share recovery links.
 
 ## 5. (Optional) Google sign-in
 1. **Authentication → Providers → Google** → enable.
@@ -42,6 +59,15 @@ Reload the app — you'll get sign-up / sign-in (and Google if configured), your
 progress will sync to your account, and the Friends tab lets you search users by
 username, send/accept requests, and see a real leaderboard.
 
-> Note: the current RLS lets any signed-in user read profiles (needed for search
-> and leaderboards). For production you may want to expose only safe columns via a
-> view — fine to harden later.
+## Verify account sync
+
+Reload both clients after upgrading. With the same account in two separate browser profiles,
+start at the same XP, complete different lessons, save one first and choose **Merge with account**
+on the second. Reload both: both lessons should appear, with each award counted once.
+If a response is lost, retry and merge again; the total should stay unchanged.
+
+The private `xp_sessions` UUID array grows by one ID per credited session. It is saved with
+XP under the same revision check, never in the searchable view. Do not prune it without a
+retry retention policy. Older clients or schemas use the higher XP total; past awards cannot
+be reconstructed. The directory exposes ID, username (also as display name), avatar and XP
+to authenticated users, not email, review history, or speaking preferences.

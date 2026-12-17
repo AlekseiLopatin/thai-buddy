@@ -10,14 +10,16 @@ import GenderChoice from "@/components/GenderChoice";
 import { Gender } from "@/lib/types";
 
 export default function Home() {
-  const { configured } = useAuth();
-  return configured ? <CloudHome /> : <LocalHome />;
+  const { configured, user } = useAuth();
+  const { guestMode } = useProgress();
+  return user || (configured && !guestMode) ? <CloudHome /> : <LocalHome />;
 }
 
 /* ============================ local-only mode ============================ */
 
 function LocalHome() {
-  const { state, hydrated, setName, setGender, setPlacement } = useProgress();
+  const { state, hydrated, setName, setGender, setPlacement, openSignIn, legacyAvailable, restoreLegacy } = useProgress();
+  const { configured } = useAuth();
   const [draft, setDraft] = useState("");
   const [gender, setGenderLocal] = useState<Gender>("female");
   const router = useRouter();
@@ -54,6 +56,10 @@ function LocalHome() {
             Get started
           </BigButton>
           <p className="text-xs text-muted">Your progress is saved on this device.</p>
+          {configured && <button type="button" className="text-sm underline" onClick={openSignIn}>Sign in instead</button>}
+          {legacyAvailable && <button type="button" className="text-sm underline" onClick={() => {
+            if (confirm("Restore earlier browser progress? Only continue if this data belongs to you.")) restoreLegacy();
+          }}>Restore earlier browser progress</button>}
         </form>
       </Splash>
     );
@@ -82,7 +88,8 @@ function CloudHome() {
 }
 
 function AuthScreen() {
-  const { signIn, signUp, signInWithGoogle } = useAuth();
+  const { signIn, signUp, signInWithGoogle, resetPassword, error: sessionError } = useAuth();
+  const { startGuest, state } = useProgress();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -101,10 +108,12 @@ function AuthScreen() {
     setError(null);
     setMsg(null);
     setBusy(true);
-    const res = mode === "in" ? await signIn(email, password) : await signUp(email, password);
-    setBusy(false);
-    if (res.error) setError(res.error);
-    else if (res.needsConfirmation) setMsg("Check your email to confirm your account, then sign in.");
+    try {
+      const res = mode === "in" ? await signIn(email, password) : await signUp(email, password);
+      if (res.error) setError(res.error);
+      else if (res.needsConfirmation) setMsg("Check your email to confirm your account, then sign in.");
+    } catch { setError("Sign-in service is unavailable. Please try again."); }
+    finally { setBusy(false); }
   }
 
   return (
@@ -155,7 +164,7 @@ function AuthScreen() {
           minLength={6}
           required
         />
-        {error && <p className="text-sm font-semibold text-danger">{error}</p>}
+        {(error || sessionError) && <p role="alert" className="text-sm font-semibold text-danger">{error ?? sessionError}</p>}
         {msg && <p className="text-sm font-semibold text-brand-dark">{msg}</p>}
         <BigButton type="submit" disabled={busy}>
           {busy ? "…" : mode === "in" ? "Sign in" : "Sign up"}
@@ -163,19 +172,38 @@ function AuthScreen() {
       </form>
 
       <button
-        onClick={() => signInWithGoogle()}
+        disabled={busy}
+        onClick={async () => {
+          setError(null); setBusy(true);
+          try { const result = await signInWithGoogle(); if (result.error) setError(result.error); }
+          catch { setError("Google sign-in is unavailable. Please try again."); }
+          finally { setBusy(false); }
+        }}
         className="btn-3d w-full rounded-2xl border-line bg-surface px-6 py-3 font-bold"
       >
         Continue with Google
+      </button>
+      {mode === "in" && <button className="text-sm underline" disabled={busy} onClick={async () => {
+        if (!email.trim()) { setError("Enter your email address first."); return; }
+        setBusy(true); setError(null); setMsg(null);
+        try {
+          const result = await resetPassword(email.trim());
+          if (result.error) setError(result.error);
+          else setMsg("If this email has an account, a password reset link is on its way.");
+        } catch { setError("Password reset is unavailable. Please try again."); }
+        finally { setBusy(false); }
+      }}>Forgot password?</button>}
+      <button className="btn-3d w-full rounded-2xl border-line bg-surface px-6 py-3 font-bold" disabled={busy} onClick={startGuest}>
+        {state.placed ? "Continue as guest" : "Try as guest"}
       </button>
     </Splash>
   );
 }
 
 function UsernameSetup() {
-  const { updateUsername, setGender } = useProgress();
+  const { state, updateUsername, status } = useProgress();
   const [name, setName] = useState("");
-  const [gender, setGenderLocal] = useState<Gender>("female");
+  const [gender, setGenderLocal] = useState<Gender>(state.gender);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -183,8 +211,7 @@ function UsernameSetup() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    setGender(gender);
-    const res = await updateUsername(name);
+    const res = await updateUsername(name, gender);
     setBusy(false);
     if (res.error) setError(res.error);
   }
@@ -202,7 +229,7 @@ function UsernameSetup() {
         />
         <GenderChoice value={gender} onChange={setGenderLocal} />
         {error && <p className="text-sm font-semibold text-danger">{error}</p>}
-        <BigButton type="submit" disabled={busy || name.trim().length < 3}>
+        <BigButton type="submit" disabled={busy || status !== "saved" || name.trim().length < 3}>
           Continue
         </BigButton>
         <p className="text-xs text-muted">

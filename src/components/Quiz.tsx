@@ -35,6 +35,7 @@ export default function Quiz({
   onFinish: () => void;
 }) {
   const { completeLesson } = useProgress();
+  const [sessionId] = useState(() => crypto.randomUUID());
   const [queue, setQueue] = useState(questions);
   const [pos, setPos] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
@@ -58,7 +59,6 @@ export default function Quiz({
         <p className="text-muted">+{xp} XP</p>
         <button
           onClick={() => {
-            completeLesson(lessonId, xp);
             onFinish();
           }}
           className="btn-3d w-full max-w-xs rounded-2xl border-brand-dark bg-brand px-6 py-3 text-lg font-extrabold text-on-accent"
@@ -85,7 +85,10 @@ export default function Quiz({
   }
 
   function next() {
-    if (pos + 1 >= queue.length) setDone(true);
+    if (pos + 1 >= queue.length) {
+      completeLesson(lessonId, 10 + correctFirstTry * 2, sessionId);
+      setDone(true);
+    }
     else {
       setPos(pos + 1);
       setPicked(null);

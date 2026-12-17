@@ -34,8 +34,8 @@ export default function GenderChoice({
       {showNote && (
         <p className="mb-2 text-xs text-muted">
           Thai is polite — sentences end with <span className="font-thai">ค่ะ</span> (kha) or{" "}
-          <span className="font-thai">ครับ</span> (krub) depending on the speaker. We don&apos;t
-          store this as personal info; it just makes your phrases sound correct.
+          <span className="font-thai">ครับ</span> (krub). Choose a speaking style, not your identity.
+          This preference is saved with your progress. You can change it later.
         </p>
       )}
       <div className="flex gap-2">

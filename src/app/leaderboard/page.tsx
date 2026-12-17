@@ -16,7 +16,7 @@ import {
 } from "@/lib/db";
 
 export default function Leaderboard() {
-  const { state, hydrated } = useProgress();
+  const { state, hydrated, openSignIn } = useProgress();
   const { configured, user } = useAuth();
   const router = useRouter();
 
@@ -32,9 +32,13 @@ export default function Leaderboard() {
       <main className="mx-auto w-full max-w-xl flex-1 px-4 py-5">
         <h1 className="mb-1 text-2xl font-extrabold">🏆 Friends</h1>
         {configured && user ? (
-          <CloudFriends />
+          <CloudFriends key={user.id} />
         ) : (
-          <DemoFriends xp={state.xp} name={state.name} />
+          <section className="py-6">
+            <p>Friends and cloud saves require an account.</p>
+            {configured && <button className="mt-4 font-bold text-brand-dark"
+              onClick={() => { openSignIn(); router.push("/"); }}>Sign in or create an account</button>}
+          </section>
         )}
       </main>
       <BottomNav />
@@ -53,42 +57,50 @@ function CloudFriends() {
   const [results, setResults] = useState<PublicProfile[]>([]);
   const [pendingSent, setPendingSent] = useState<Set<string>>(new Set());
 
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const refresh = useCallback(async () => {
-    setBoard(await leaderboard());
-    setRequests(await incomingRequests());
+    try {
+      const [friends, incoming] = await Promise.all([leaderboard(), incomingRequests()]);
+      setBoard(friends);
+      setRequests(incoming);
+    } catch { setError("Could not load friends. Please retry."); }
   }, []);
 
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
-  // Debounced username search.
   useEffect(() => {
-    if (query.trim().length < 2) {
-      setResults([]);
-      return;
-    }
-    const t = setTimeout(async () => setResults(await searchUsers(query)), 300);
-    return () => clearTimeout(t);
+    let active = true;
+    const t = setTimeout(async () => {
+      try {
+        const matches = await searchUsers(query);
+        if (active) setResults(matches);
+      } catch { if (active) setError("Search failed. Please try again."); }
+    }, 300);
+    return () => { active = false; clearTimeout(t); };
   }, [query]);
 
-  async function add(id: string) {
-    await sendFriendRequest(id);
-    setPendingSent((s) => new Set(s).add(id));
-  }
-  async function accept(id: string) {
-    await acceptFriendRequest(id);
-    refresh();
+  async function request(id: string, accept: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await (accept ? acceptFriendRequest(id) : sendFriendRequest(id));
+      if (result.error) return setError(result.error);
+      if (!accept) setPendingSent(s => new Set(s).add(id));
+      await refresh();
+    } catch { setError("Request failed. Please try again."); }
+    finally { setBusy(false); }
   }
 
   return (
     <>
+      {error && <p role="alert">{error} <button onClick={() => { setError(""); void refresh(); }}>Reload friends</button></p>}
       <p className="mb-4 text-sm text-muted">Add friends by username and compare XP.</p>
 
       {/* search */}
       <input
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => { setQuery(e.target.value); setResults([]); setError(""); }}
         placeholder="Search by username…"
         className="mb-3 w-full rounded-2xl border-2 border-line px-4 py-3 outline-none focus:border-brand"
       />
@@ -99,8 +111,8 @@ function CloudFriends() {
               <span className="text-2xl">{u.avatar_emoji ?? "🧑‍🎓"}</span>
               <span className="flex-1 font-bold">{u.username ?? u.display_name}</span>
               <button
-                onClick={() => add(u.id)}
-                disabled={pendingSent.has(u.id)}
+                onClick={() => request(u.id, false)}
+                disabled={busy || pendingSent.has(u.id)}
                 className="btn-3d rounded-xl border-brand-dark bg-brand px-3 py-1.5 text-sm font-extrabold text-on-accent disabled:opacity-50"
               >
                 {pendingSent.has(u.id) ? "Sent" : "Add"}
@@ -120,7 +132,7 @@ function CloudFriends() {
                 <span className="text-2xl">{u.avatar_emoji ?? "🧑‍🎓"}</span>
                 <span className="flex-1 font-bold">{u.username ?? u.display_name}</span>
                 <button
-                  onClick={() => accept(u.id)}
+                  onClick={() => request(u.id, true)} disabled={busy}
                   className="btn-3d rounded-xl border-brand-dark bg-brand px-3 py-1.5 text-sm font-extrabold text-on-accent"
                 >
                   Accept
@@ -132,7 +144,7 @@ function CloudFriends() {
       )}
 
       {/* leaderboard */}
-      <h2 className="mb-2 text-sm font-extrabold uppercase text-muted">Weekly XP</h2>
+      <h2 className="mb-2 text-sm font-extrabold uppercase text-muted">Total XP</h2>
       <ol className="flex flex-col gap-2">
         {board.map((r, i) => (
           <Row
@@ -158,30 +170,6 @@ function CloudFriends() {
           Share your username: <b className="text-ink">{username}</b>
         </p>
       )}
-    </>
-  );
-}
-
-/* ------------------------- local demo (no Supabase) ------------------------- */
-
-function DemoFriends({ xp, name }: { xp: number; name: string | null }) {
-  const rows = [
-    { name: name ?? "You", xp, emoji: "🧑‍🎓", you: true },
-    { name: "Nok", xp: 240, emoji: "🦊", you: false },
-    { name: "Ploy", xp: 120, emoji: "🐱", you: false },
-    { name: "Som", xp: 60, emoji: "🐸", you: false },
-  ].sort((a, b) => b.xp - a.xp);
-
-  return (
-    <>
-      <p className="mb-5 text-sm text-muted">
-        Demo leaderboard. Add Supabase keys to enable real accounts &amp; friends.
-      </p>
-      <ol className="flex flex-col gap-2">
-        {rows.map((r, i) => (
-          <Row key={r.name + i} rank={i + 1} name={r.name} emoji={r.emoji} xp={r.xp} you={r.you} />
-        ))}
-      </ol>
     </>
   );
 }

@@ -4,6 +4,7 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { ProgressProvider } from "@/lib/progress";
 import { ThemeProvider } from "@/lib/theme";
+import ProgressBoundary from "@/components/ProgressBoundary";
 
 // Runs before paint so a returning dark-mode user never sees a light flash.
 const noFlashTheme = `(function(){try{if(localStorage.getItem('thai-buddy-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();`;
@@ -59,7 +60,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-background text-ink">
         <ThemeProvider>
           <AuthProvider>
-            <ProgressProvider>{children}</ProgressProvider>
+              <ProgressProvider><ProgressBoundary>{children}</ProgressBoundary></ProgressProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

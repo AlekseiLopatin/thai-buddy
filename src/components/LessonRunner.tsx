@@ -6,6 +6,7 @@ import { buildExercises, Exercise, speakThai } from "@/lib/exercises";
 import { ReviewResult, useProgress } from "@/lib/progress";
 import { Gender, Word } from "@/lib/types";
 import { displayThai } from "@/lib/polite";
+import { SyncStatus } from "./ProgressBoundary";
 
 type Phase = "teach" | "quiz" | "done";
 
@@ -21,7 +22,8 @@ export default function LessonRunner({
   teach: boolean;
 }) {
   const router = useRouter();
-  const { state, completeLesson, recordReviews } = useProgress();
+  const { state, completeLesson } = useProgress();
+  const [sessionId] = useState(() => crypto.randomUUID());
   const gender = state.gender;
 
   const initialQueue = useMemo(() => buildExercises(words), [words]);
@@ -95,15 +97,13 @@ export default function LessonRunner({
         </div>
         <button
           onClick={() => {
-            if (lessonId) completeLesson(lessonId, xpEarned);
-            else completeLesson("__review__", xpEarned); // review still feeds XP/streak
-            recordReviews(firstTry);
             router.replace("/learn");
           }}
           className="btn-3d w-full max-w-xs rounded-2xl border-brand-dark bg-brand px-6 py-3 text-lg font-extrabold text-on-accent"
         >
           Continue →
         </button>
+        <SyncStatus />
       </main>
     );
   }
@@ -126,7 +126,10 @@ export default function LessonRunner({
   }
 
   function next() {
-    if (pos + 1 >= queue.length) setDone(true);
+    if (pos + 1 >= queue.length) {
+      completeLesson(lessonId ?? "__review__", 10 + results.filter(r => r.correct).length * 2, sessionId, results);
+      setDone(true);
+    }
     else {
       setPos(pos + 1);
       setSelected(null);

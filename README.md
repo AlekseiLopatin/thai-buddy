@@ -41,12 +41,12 @@ Picture-based vocabulary · placement test · skill tree · spaced repetition ·
 - 🔊 **Audio** — tap any word to hear it (browser text-to-speech).
 - 🌗 **Light & dark themes** — warm "Refined Ember" palette, light by default, with a one-tap toggle.
 - 👤 **Accounts & friends** — email / Google sign-in, cloud-synced progress, and a friends leaderboard.
-- 📱 **Installable PWA** — works in any browser and on the phone home screen.
+- **Guest mode**: all lessons are available without signing up. Progress stays in the browser.
 
 ## How it works
 
-1. **Sign in** (email or Google), pick a username, and choose your polite ending (ค่ะ / ครับ — or skip and keep the default).
-2. **Placement test** → your starting level.
+1. **Try as guest** or **sign in** (email or Google), pick a username, and choose your polite ending (ค่ะ / ครับ — or skip and keep the default).
+2. **Placement test** → your recommended starting level. All lessons stay accessible.
 3. **Learn map** → tap a lesson. Each lesson teaches the new words, then quizzes them with mixed exercise types: pick-the-picture, pick-the-meaning, pick-the-Thai, and listen-and-choose.
 4. **Letters tab** → study the script and train tones.
 5. **Review** → due words resurface via spaced repetition.
@@ -84,8 +84,22 @@ The app runs in **local-only mode** (progress saved in the browser, no accounts)
 you add Supabase keys. To enable accounts, cloud sync, and friends, follow
 [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md):
 
+Create `.env.local` with the two public settings described in the setup guide.
+
+### Progress and sync
+
+- **Guest import:** confirm before merging. Lessons are combined, the higher XP total wins and the guest copy stays on this device.
+- **Account conflict:** choose **Merge with account** to combine sessions from both devices. Starting from 100 XP, separate lessons worth 20 and 18 result in 138 XP. Retrying the same session does not grant XP twice.
+- **Compatibility:** older snapshots lack session IDs. Their totals use the higher value, not a sum. Existing installations need the [XP migration](supabase/migrations/20261217_xp_sessions.sql) and a page reload on both devices for new sessions.
+- **Privacy:** only the owner can read the full profile. Signed-in users can find usernames, avatars and total XP. Scores are reported by the client.
+
+### Local checks
+
 ```bash
-cp .env.local.example .env.local   # then paste your Supabase URL + anon key
+npm test          # progress logic and in-memory PostgreSQL, no hosted credentials
+npm run lint
+npm run build
+npm audit
 ```
 
 ## Project structure
@@ -97,7 +111,7 @@ src/
   data/             # words.ts, alphabet.ts, curriculum.ts (the content)
   lib/              # progress (state + SRS), auth, db, theme, polite, exercises, supabase client/server
   proxy.ts          # keeps the Supabase session fresh
-supabase/schema.sql # tables + row-level-security policies
+supabase/setup.sql  # new projects: tables, triggers and access policies
 ```
 
 ## Deployment
@@ -110,7 +124,7 @@ Deployed on Vercel — see [`DEPLOY.md`](DEPLOY.md). In short: set the two
 - [ ] Recorded native Thai audio (replace browser TTS for accurate tones)
 - [ ] Sentence-builder exercise (tap words into order)
 - [ ] Offline support / richer PWA install
-- [ ] Harden RLS to expose only safe profile columns
+- [x] Restrict private profiles and expose a limited directory for friends
 - [ ] More content: deeper levels, additional phrase packs
 
 ## License

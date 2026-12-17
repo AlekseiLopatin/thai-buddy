@@ -1,16 +1,18 @@
 # Deploying Thai Buddy
 
 Recommended host: **Vercel** (built by the Next.js team; free Hobby tier).
-Supabase is already hosted — you only deploy the Next.js frontend.
+Before deploying, check [Supabase setup](SUPABASE_SETUP.md). Existing installations with
+private profiles need the XP migration before rollout. Reload older clients after the update.
+Set both variables before pushing to an auto-deploy branch.
 
 ## Environment variables (set these in your host)
 
 | Name | Value |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://kzlgdlygcioqmkyatsln.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | your anon key (from `.env.local`) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | your publishable key (from `.env.local`) |
 
-> These are the same two values as `.env.local`. The anon key is the public
+> These are the same two values as `.env.local`. The publishable key is the public
 > browser key, so it's safe in client env vars. Never put the **service_role** key here.
 
 ---
@@ -49,10 +51,10 @@ Environment Variables, then re-run `npx vercel --prod`.)
 
 In the Supabase dashboard → **Authentication → URL Configuration**:
 - **Site URL**: `https://<your-app>.vercel.app`
-- **Redirect URLs**: add `https://<your-app>.vercel.app/auth/callback`
-  (keep `http://localhost:3000/auth/callback` for local dev)
+- **Redirect URLs**: allow both `/auth/callback` and `/auth/callback?next=/reset-password`
+  on the deployed origin and `http://localhost:3000`.
 
-If you set up Google sign-in, also add the Vercel URL anywhere the localhost URL
-was used.
+For Google sign-in add the deployed origin to the OAuth client's JavaScript origins.
+The OAuth redirect URI remains `https://<project-ref>.supabase.co/auth/v1/callback`.
 
 That's it — your app is live with accounts, cloud sync, and friends.
