@@ -29,14 +29,16 @@ Picture-based vocabulary · placement test · skill tree · spaced repetition ·
 
 ## Features
 
-- 🎯 **Placement diagnostic** — a short adaptive quiz sorts you into one of 5 levels (Absolute Beginner → Advanced).
-- 🗺️ **Skill tree** — units and lessons that unlock in sequence, with a daily-goal bar.
-- 🧠 **Real teaching method (TEFL/ESL)** — each lesson *presents* new words before *practising* them, and mistakes are recycled until you get them right (no "lives" pressure).
+- 🎯 **Placement diagnostic** — 8–15 questions recommend a starting topic, not a proficiency rating. Reading, English-to-Thai choices, listening and everyday situations use the existing course vocabulary. Retake from Profile without losing progress.
+- 🗺️ **Skill tree** — all lessons are open. The latest placement suggestion is separate from the course level earned through completed lessons.
+- 🧠 **Guided practice** — meet new words before using them. Missed words return for practice; difficult constructions return through spaced review.
 - 🔁 **Spaced repetition** — a Leitner system schedules every word you learn for review at growing intervals.
 - 🖼️ **Picture-based vocabulary** — every word pairs a clear icon with its English label (open-source glyphs, **not** AI-generated).
 - ✍️ **Clear, handwritten Thai** — set in *Mali* so the script feels natural but stays legible for learners.
 - 🙏 **Polite, natural Thai** — phrases use the gendered polite ending (**ค่ะ / ครับ**), and the content teaches what Thais actually say (e.g. *แล้วเจอกัน* for "bye", not the stiff textbook form).
-- ก **Alphabet & Tone Trainer** — all 44 consonants and the key vowels with English-sound equivalents, plus a trainer for Thai's 5 tones.
+- ก **Alphabet & Tone Trainer** — study 44 consonants and 21 vowel forms, then match letters to sounds or identify them in spoken examples. Tone practice uses 10 audio-only prompts with feedback and a score for each tone. A Thai speech voice is required for tone practice.
+- **Listening comprehension** — match spoken Thai to English meanings or Thai spelling. Switching to reading never counts as a listening attempt.
+- **Build the sentence** — each of the 40 lessons ends with a scrambled phrase, a grammar tip and a breakdown of its parts. Beginners see pronunciation; level 2 offers an optional hint. Higher levels remove hints and add extra choices. Each construction has its own review schedule, separate from word knowledge.
 - 🛒 **Real-life content for expats** — numbers & counting with classifiers, the market, ordering food, directions, and essential phrases.
 - 🔊 **Audio** — tap any word to hear it (browser text-to-speech).
 - 🌗 **Light & dark themes** — warm "Refined Ember" palette, light by default, with a one-tap toggle.
@@ -46,8 +48,12 @@ Picture-based vocabulary · placement test · skill tree · spaced repetition ·
 ## How it works
 
 1. **Try as guest** or **sign in** (email or Google), pick a username, and choose your polite ending (ค่ะ / ครับ — or skip and keep the default).
-2. **Placement test** → your recommended starting level. All lessons stay accessible.
-3. **Learn map** → tap a lesson. Each lesson teaches the new words, then quizzes them with mixed exercise types: pick-the-picture, pick-the-meaning, pick-the-Thai, and listen-and-choose.
+2. **Placement test** → a suggested starting topic. All lessons stay accessible. Choose **I don't know** rather than guessing. Unknown answers count separately from errors and give no credit. Audio can be replaced with reading.
+
+   **Scoring:** first attempts count, including unknowns. Below 60%: practice recommended. At 60–79%: completed, with more practice recommended. At 80% or higher: completed. Passing requires at least one independently correct vocabulary answer. Older completions are retained. Each distinct word answered correctly earns 2 XP; passing adds 10 XP. A correct sentence alone earns 2 XP, never a lesson completion. All unknowns earn 0 XP.
+
+   A final pair solved by elimination gets a separate check. An optional hint does not count as independent success; a correct answer with a hint preserves the review interval. In Review, a reading substitution never clears listening. Once reading is scheduled, extra substitutions earn no XP. Deferred listening returns when audio resumes.
+3. **Learn map** → tap a lesson. Practise new words through pictures, reading, listening and Thai word choices. **Match the pairs** groups four reading checks, scoring each pair separately. **Complete the sentence** uses 38 everyday examples with polite endings, translations, audio and short explanations. Sentence answers count towards recall. Both formats also appear in Review when the relevant skills are due.
 4. **Letters tab** → study the script and train tones.
 5. **Review** → due words resurface via spaced repetition.
 6. **Friends** → search by username, send/accept requests, compare XP.
@@ -122,7 +128,7 @@ Deployed on Vercel — see [`DEPLOY.md`](DEPLOY.md). In short: set the two
 ## Roadmap
 
 - [ ] Recorded native Thai audio (replace browser TTS for accurate tones)
-- [ ] Sentence-builder exercise (tap words into order)
+- [x] Sentence-builder exercise (tap words into order)
 - [ ] Offline support / richer PWA install
 - [x] Restrict private profiles and expose a limited directory for friends
 - [ ] More content: deeper levels, additional phrase packs

@@ -1,7 +1,7 @@
 import { ALL_LESSONS } from "../data/curriculum";
 import type { Gender, Level } from "./types";
 
-import { mergeCard, parseCard, scheduleReviews, type SrsCard, type ReviewResult } from "./srs";
+import { grade, mergeCard, parseCard, scheduleReviews, type SrsCard, type ReviewResult } from "./srs";
 export type { SrsCard, ReviewResult } from "./srs";
 
 export interface ProgressState {
@@ -9,6 +9,7 @@ export interface ProgressState {
   gender: Gender;
   placed: boolean;
   level: Level;
+  recommendedLevel?: Level;
   xp: number;
   streak: number;
   lastActiveDate: string | null;
@@ -43,6 +44,7 @@ function advanceLevel(start: Level, completed: string[]): Level {
 export function normalizeProgress(value: unknown): ProgressState {
   const v = object(value);
   const level = count(v.level, 1);
+  const recommendation = count(v.recommendedLevel);
   const srs: Record<string, SrsCard> = Object.create(null);
   for (const [id, raw] of Object.entries(object(v.srs))) {
     const card = parseCard(raw);
@@ -52,6 +54,7 @@ export function normalizeProgress(value: unknown): ProgressState {
     ? [...new Set(v.completedLessons.filter((x): x is string => typeof x === "string" && x.length < 100))] : [];
   return { name: typeof v.name === "string" ? v.name.trim().slice(0, 80) || null : null,
     gender: v.gender === "male" ? "male" : "female", placed: v.placed === true,
+    recommendedLevel: recommendation >= 1 && recommendation <= 5 ? recommendation as Level : undefined,
     level: advanceLevel((level >= 1 && level <= 5 ? level : 1) as Level, completedLessons),
     xp: count(v.xp), streak: count(v.streak), lastActiveDate: date(v.lastActiveDate),
     completedLessons,
@@ -73,9 +76,11 @@ export function reviewProgress(s: ProgressState, results: ReviewResult[], now = 
 }
 
 export function finishLesson(s: ProgressState, lessonId: string, xp: number, results: ReviewResult[], now = new Date()): ProgressState {
+  if (results.length && xp === 0) return reviewProgress(s, results, now.getTime());
   const day = localDay(now);
   const fresh = refreshDay(s, now);
-  const completedLessons = lessonId.startsWith("__") ? s.completedLessons : [...new Set([...s.completedLessons, lessonId])];
+  const passed = !results.length || grade(results).passed;
+  const completedLessons = !passed || lessonId.startsWith("__") ? s.completedLessons : [...new Set([...s.completedLessons, lessonId])];
   return reviewProgress({ ...fresh, xp: s.xp + xp, todayXp: fresh.todayXp + xp,
     todayDate: day, lastActiveDate: day, streak: s.lastActiveDate === day ? Math.max(1, s.streak) : fresh.streak + 1,
     completedLessons }, results, now.getTime());
@@ -93,6 +98,8 @@ export function mergeProgress(account: ProgressState, incoming: ProgressState, a
   const completedLessons = [...new Set([...account.completedLessons, ...incoming.completedLessons])].sort();
   return { ...account, name: account.name ?? incoming.name,
     gender: account.placed ? account.gender : incoming.gender,
+    recommendedLevel: accountConflict ? incoming.recommendedLevel ?? account.recommendedLevel :
+      account.recommendedLevel ?? incoming.recommendedLevel,
     placed: account.placed || incoming.placed, level: advanceLevel(Math.max(account.level, incoming.level) as Level, completedLessons),
     xp: Math.max(account.xp, incoming.xp),
     streak: account.lastActiveDate === incoming.lastActiveDate ? Math.max(account.streak, incoming.streak) : recent.streak,

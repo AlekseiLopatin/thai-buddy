@@ -40,8 +40,9 @@ export default function Profile() {
             <h1 className="text-2xl font-extrabold">{state.name}</h1>
             <p className="text-muted">
               {username ? `@${username} · ` : ""}
-              {level.name}
+              Course level {level.id}
             </p>
+            {state.recommendedLevel && <p className="text-sm text-muted">Placement suggestion: Level {state.recommendedLevel}</p>}
           </div>
         </div>
 
@@ -65,6 +66,9 @@ export default function Profile() {
         </div>
 
         <div className="flex flex-col gap-3">
+          <Link className="rounded-2xl border-2 border-line bg-surface px-6 py-3 text-center font-bold" href="/diagnostic">
+            Retake placement test
+          </Link>
           {configured && user ? (
             <button
               disabled={status !== "saved"}

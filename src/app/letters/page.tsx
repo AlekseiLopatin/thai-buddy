@@ -4,58 +4,14 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import BottomNav from "@/components/BottomNav";
-import Quiz, { QuizQuestion } from "@/components/Quiz";
+import Quiz from "@/components/Quiz";
 import { useProgress } from "@/lib/progress";
 import { CONSONANTS, Letter, TONES, VOWELS } from "@/data/alphabet";
 import { speakThai } from "@/lib/exercises";
 
+import { letterQuestions, toneQuestions } from "@/lib/letter-quiz";
+
 type Mode = null | "consonants" | "vowels" | "tones";
-
-function shuffle<T>(a: T[]): T[] {
-  const r = [...a];
-  for (let i = r.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [r[i], r[j]] = [r[j], r[i]];
-  }
-  return r;
-}
-
-// "Which sound is this letter?" — 4 options, distractors with distinct sounds.
-function letterQuestions(letters: Letter[], count: number): QuizQuestion[] {
-  return shuffle(letters)
-    .slice(0, count)
-    .map((l) => {
-      const distractors = shuffle(letters.filter((x) => x.sound !== l.sound))
-        .slice(0, 3)
-        .map((x) => x.sound);
-      const options = shuffle([l.sound, ...distractors]).map((s) => ({
-        id: s,
-        label: s,
-        correct: s === l.sound,
-      }));
-      return {
-        id: l.id,
-        title: "Which sound does this letter make?",
-        main: l.char,
-        mainThai: true,
-        sub: `${l.name} 🔊`,
-        speak: l.exampleThai,
-        options,
-      };
-    });
-}
-
-function toneQuestions(): QuizQuestion[] {
-  return shuffle(TONES).map((t) => ({
-    id: t.id,
-    title: "Which tone is this?",
-    main: t.exampleThai,
-    mainThai: true,
-    sub: `${t.exampleRoman} · ${t.exampleEn} 🔊`,
-    speak: t.exampleThai,
-    options: shuffle(TONES).map((o) => ({ id: o.id, label: o.name, correct: o.id === t.id })),
-  }));
-}
 
 export default function LettersPage() {
   const { state, hydrated } = useProgress();
@@ -69,9 +25,9 @@ export default function LettersPage() {
   if (!hydrated || !state.placed) return null;
 
   if (mode === "consonants")
-    return <Quiz title="Consonants" lessonId="letters-consonants" questions={letterQuestions(CONSONANTS, 8)} onExit={() => setMode(null)} onFinish={() => setMode(null)} />;
+    return <Quiz title="Consonants" lessonId="letters-consonants" questions={letterQuestions(CONSONANTS)} onExit={() => setMode(null)} onFinish={() => setMode(null)} />;
   if (mode === "vowels")
-    return <Quiz title="Vowels" lessonId="letters-vowels" questions={letterQuestions(VOWELS, 8)} onExit={() => setMode(null)} onFinish={() => setMode(null)} />;
+    return <Quiz title="Vowels" lessonId="letters-vowels" questions={letterQuestions(VOWELS)} onExit={() => setMode(null)} onFinish={() => setMode(null)} />;
   if (mode === "tones")
     return <Quiz title="Tone trainer" lessonId="letters-tones" questions={toneQuestions()} onExit={() => setMode(null)} onFinish={() => setMode(null)} />;
 
@@ -85,6 +41,12 @@ export default function LettersPage() {
         </p>
 
         <PronunciationGuide />
+        <div className="mb-6 flex items-center gap-3">
+          <h2 className="mr-auto font-bold">Tone trainer</h2>
+          <a href="#tones" className="px-2 py-3 font-bold underline">Learn</a>
+          <button className="btn-3d rounded-xl border-brand-dark bg-brand px-4 py-2 font-bold text-on-accent"
+            onClick={() => setMode("tones")}>Practice tones</button>
+        </div>
 
         {/* Consonants */}
         <Section
@@ -109,7 +71,7 @@ export default function LettersPage() {
         </Section>
 
         {/* Tones */}
-        <div className="mb-4 mt-8 flex items-center justify-between">
+        <div id="tones" className="mb-4 mt-8 scroll-mt-20 flex items-center justify-between">
           <div>
             <h2 className="text-xl font-extrabold">Tones</h2>
             <p className="text-sm text-muted">Thai has 5 tones — same syllable, different meaning</p>

@@ -47,7 +47,7 @@ test("reading success cannot hide a listening miss, in either order", () => {
   const cards = scheduleReviews(base, attempts, start + ten);
   assert.deepEqual(scheduleReviews(base, [...attempts].reverse(), start + ten), cards);
   assert.deepEqual(dueSkills(cards.hello, start + 2 * ten), ["listening"]);
-  assert.deepEqual(reviewExercises([WORDS[0]], cards, start + 2 * ten).map(x => x.kind), ["listen"]);
+  assert.deepEqual(reviewExercises([WORDS[0]], cards, start + 2 * ten).map(x => x.kind), ["listenEnglish"]);
   assert.equal(cards.hello.skills?.reading?.due, start + ten + day);
   assert.equal(lessonStats(attempts).accuracy, 50);
   assert.equal(lessonStats(attempts).review, 1);

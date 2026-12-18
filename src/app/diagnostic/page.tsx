@@ -1,146 +1,138 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { WORDS } from "@/data/words";
-import { useProgress } from "@/lib/progress";
-import { Level, LEVELS, Word } from "@/lib/types";
-import { speakThai } from "@/lib/exercises";
+import { useEffect, useState } from "react";
+import { MuteNotice, useAudioMode } from "@/components/AudioMode";
+import { UNITS } from "@/data/curriculum";
+import { count, makeTest, nextStep, type Outcome, type Question } from "@/lib/diagnostic";
 import { displayThai } from "@/lib/polite";
+import { useProgress } from "@/lib/progress";
+import { speakThai, stopSpeech } from "@/lib/speech";
+import type { Gender, Level } from "@/lib/types";
 
-interface Question {
-  word: Word;
-  options: string[]; // english options
-}
-
-function shuffle<T>(a: T[]): T[] {
-  const r = [...a];
-  for (let i = r.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [r[i], r[j]] = [r[j], r[i]];
-  }
-  return r;
-}
-
-// Two questions per level, easy → hard.
-function buildQuestions(): Question[] {
-  const qs: Question[] = [];
-  for (let lvl = 1 as Level; lvl <= 5; lvl = (lvl + 1) as Level) {
-    const pool = shuffle(WORDS.filter((w) => w.level === lvl)).slice(0, 2);
-    for (const word of pool) {
-      const wrong = shuffle(WORDS.filter((w) => w.id !== word.id))
-        .slice(0, 3)
-        .map((w) => w.en);
-      qs.push({ word, options: shuffle([word.en, ...wrong]) });
-    }
-  }
-  return qs;
-}
-
-function placementFor(score: number): Level {
-  if (score <= 2) return 1;
-  if (score <= 4) return 2;
-  if (score <= 6) return 3;
-  if (score <= 8) return 4;
-  return 5;
-}
+const primary = "btn-3d w-full rounded-2xl border-brand-dark bg-brand px-5 py-3 font-bold text-on-accent";
 
 export default function Diagnostic() {
   const router = useRouter();
-  const { state, setPlacement } = useProgress();
-  const questions = useMemo(() => buildQuestions(), []);
-  const [idx, setIdx] = useState(0);
-  const [score, setScore] = useState(0);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [done, setDone] = useState<Level | null>(null);
+  const { state, hydrated, setPlacement } = useProgress();
+  const [test] = useState(makeTest);
+  const [answers, setAnswers] = useState<Outcome[]>([]);
+  const step = nextStep(answers);
 
-  const q = questions[idx];
+  useEffect(() => {
+    if (hydrated && !state.name) router.replace("/");
+  }, [hydrated, state.name, router]);
+  if (!hydrated || !state.name) return null;
 
-  function choose(opt: string) {
-    if (picked) return;
-    setPicked(opt);
-    const correct = opt === q.word.en;
-    const newScore = score + (correct ? 1 : 0);
-    setScore(newScore);
-    setTimeout(() => {
-      if (idx + 1 >= questions.length) {
-        setDone(placementFor(newScore));
-      } else {
-        setIdx(idx + 1);
-        setPicked(null);
-      }
-    }, 700);
+  function start(level: Level) {
+    // Retaking the test is navigation, not a reset of earned course progress.
+    if ("level" in step) setPlacement(step.level);
+    router.replace("/learn#" + UNITS.find(unit => unit.level === level)!.id);
   }
 
-  if (done) {
-    const lvl = LEVELS.find((l) => l.id === done)!;
+  if ("level" in step) {
+    const unit = UNITS.find(unit => unit.level === step.level)!;
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-6 px-6 text-center">
-        <span className="text-7xl">🎯</span>
-        <div>
-          <p className="text-muted">You scored {score}/{questions.length}</p>
-          <h1 className="text-3xl font-extrabold">{lvl.name}</h1>
-          <p className="mt-1 text-muted">{lvl.blurb}</p>
-        </div>
-        <button
-          onClick={() => {
-            setPlacement(done);
-            router.replace("/learn");
-          }}
-          className="btn-3d w-full max-w-xs rounded-2xl border-brand-dark bg-brand px-6 py-3 text-lg font-extrabold text-on-accent"
-        >
-          Start learning →
-        </button>
+      <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-5 px-6 py-8 text-center">
+        <h1 className="text-lg font-bold text-muted">Your recommended starting point</h1>
+        <h2 className="text-3xl font-extrabold">{unit.title}</h2>
+        <p>Course level {step.level} of 5 · All topics are open</p>
+        <dl className="divide-y divide-line">
+          {(["correct", "incorrect", "unknown"] as const).map(outcome => (
+            <div key={outcome} className="flex justify-between py-3">
+              <dt>{outcome === "unknown" ? "I don't know" : outcome === "correct" ? "Correct" : "Incorrect"}</dt>
+              <dd className="font-bold">{count(answers, outcome)}</dd>
+            </div>
+          ))}
+        </dl>
+        <button className={primary} onClick={() => start(step.level)}>Start recommended lessons</button>
+        {step.level > 1 && <button className="py-2 font-bold underline" onClick={() => start(1)}>Start from the beginning</button>}
+        {state.placed && <Link href="/profile">Back to profile</Link>}
       </main>
     );
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 px-5 py-6">
-      {/* progress */}
-      <div className="h-3 w-full overflow-hidden rounded-full bg-line">
-        <div
-          className="h-full rounded-full bg-brand transition-all"
-          style={{ width: `${(idx / questions.length) * 100}%` }}
-        />
+    <main className="mx-auto flex min-h-svh max-w-xl flex-col gap-4 px-5 py-5">
+      <div className="flex justify-between text-sm font-bold text-muted">
+        <span>Question {answers.length + 1} · Up to 15</span>
+        <Link href={state.placed ? "/profile" : "/"}>Exit</Link>
       </div>
-
-      <div className="flex flex-1 flex-col items-center justify-center gap-6">
-        <h2 className="text-center text-lg font-bold text-muted">
-          What does this word mean?
-        </h2>
-        <button
-          onClick={() => speakThai(displayThai(q.word, state.gender).thai)}
-          className="flex flex-col items-center gap-1 rounded-3xl border-2 border-line px-10 py-6 active:scale-95"
-          title="Tap to hear it"
-        >
-          <span className="font-thai text-5xl font-bold leading-relaxed">{displayThai(q.word, state.gender).thai}</span>
-          <span className="text-sm text-muted">{displayThai(q.word, state.gender).roman} 🔊</span>
-        </button>
-
-        <div className="grid w-full grid-cols-1 gap-3">
-          {q.options.map((opt) => {
-            const isPicked = picked === opt;
-            const isCorrect = opt === q.word.en;
-            let cls = "border-line bg-surface";
-            if (picked) {
-              if (isCorrect) cls = "border-brand bg-brand-soft text-brand";
-              else if (isPicked) cls = "border-danger bg-error-soft text-danger";
-              else cls = "border-line bg-surface opacity-60";
-            }
-            return (
-              <button
-                key={opt}
-                onClick={() => choose(opt)}
-                disabled={!!picked}
-                className={`btn-3d rounded-2xl border-2 px-4 py-3 text-lg font-bold capitalize ${cls}`}
-              >
-                {opt}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {!answers.length && <p className="text-center text-sm text-muted">Not sure? Choose “I don&apos;t know” instead of guessing.</p>}
+      <MuteNotice />
+      <Item key={answers.length} q={test[step.block][step.index]} gender={state.gender}
+        onNext={answer => setAnswers([...answers, answer])} />
     </main>
+  );
+}
+
+function Item({ q, gender, onNext }: { q: Question; gender: Gender; onNext: (answer: Outcome) => void }) {
+  const { muted, mute } = useAudioMode();
+  const [read, setRead] = useState(muted);
+  const [failed, setFailed] = useState(false);
+  const [skip, setSkip] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const answer = displayThai(q.word, gender);
+  const listening = q.kind === "listening" && !read;
+  const thaiOptions = q.kind === "recall" || q.kind === "situation";
+  const outcome = picked === null ? null : picked === "unknown" ? "unknown" :
+    picked === q.word.id ? "correct" : "incorrect";
+
+  useEffect(() => {
+    if (listening && !outcome) speakThai(answer.thai, () => setFailed(true));
+    return stopSpeech;
+  }, [listening, answer.thai, outcome]);
+
+  function switchToReading(pause: boolean) {
+    stopSpeech();
+    if (pause) mute();
+    setRead(true);
+  }
+
+  return (
+    <>
+      <div className="flex flex-col items-center gap-3 py-2 text-center">
+        <h1 className="text-lg font-bold">{q.prompt ?? (listening ? "What did you hear?" :
+          thaiOptions ? "Choose the Thai word" : "What does this mean?")}</h1>
+        {listening ? (
+          <>
+            <button className="rounded-full border-2 border-brand px-6 py-3 font-bold" onClick={() => {
+              setFailed(false);
+              speakThai(answer.thai, () => setFailed(true));
+            }}>Play audio</button>
+            {!outcome && (failed || skip ? (
+              <div className="flex flex-wrap justify-center gap-3 text-sm">
+                {failed && <p role="alert" className="w-full">Thai audio is unavailable.</p>}
+                <button className="py-2 underline" onClick={() => switchToReading(false)}>Read instead</button>
+                <button className="py-2 underline" onClick={() => switchToReading(true)}>Mute for 15 minutes</button>
+              </div>
+            ) : <button className="py-2 text-sm underline" onClick={() => { stopSpeech(); setSkip(true); }}>I can&apos;t listen right now</button>)}
+          </>
+        ) : !thaiOptions ? (
+          <span lang="th" className="font-thai text-4xl font-bold leading-relaxed">{answer.thai}</span>
+        ) : !q.prompt && <p className="text-2xl font-bold">{q.word.en}</p>}
+      </div>
+      <div className="grid gap-3">
+        {q.options.map(opt => {
+          const color = outcome && opt.id === q.word.id ? "border-brand bg-brand-soft" :
+            picked === opt.id ? "border-danger bg-error-soft" : "border-line bg-surface";
+          return (
+            <button key={opt.id} disabled={!!outcome || (listening && failed)}
+              onClick={() => setPicked(opt.id)}
+              className={`btn-3d rounded-2xl border-2 px-3 py-3 font-bold ${color} ${thaiOptions ? "font-thai text-xl" : "text-lg"}`}>
+              {thaiOptions ? displayThai(opt, gender).thai : opt.en}
+            </button>
+          );
+        })}
+      </div>
+      {outcome ? (
+        <div className="sticky bottom-0 space-y-3 bg-background py-3 text-center">
+          <p role="status"><span lang="th" className="font-thai text-xl">{answer.thai}</span> · {answer.roman} · {q.word.en}</p>
+          <button className={primary} onClick={() => onNext(outcome)}>Continue</button>
+        </div>
+      ) : <button className="py-3 font-bold text-muted underline" disabled={listening && failed}
+        onClick={() => setPicked("unknown")}>I don&apos;t know</button>}
+    </>
   );
 }

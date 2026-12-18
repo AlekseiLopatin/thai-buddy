@@ -7,10 +7,13 @@ import TopBar from "@/components/TopBar";
 import BottomNav from "@/components/BottomNav";
 import { dueWordIds, useProgress } from "@/lib/progress";
 import { UNITS } from "@/data/curriculum";
+import { useAudioMode } from "@/components/AudioMode";
+import { reviewSelection } from "@/lib/exercises";
 
 export default function Learn() {
   const { state, hydrated } = useProgress();
   const router = useRouter();
+  const { muted } = useAudioMode();
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -37,7 +40,9 @@ export default function Learn() {
   // Daily goal progress
   const goalPct = Math.min(100, Math.round((state.todayXp / state.dailyGoal) * 100));
 
-  const dueCount = dueWordIds(state.srs, now).length;
+  const { available, deferred } = reviewSelection(dueWordIds(state.srs, now), state.srs, now, muted);
+  const dueCount = available.length;
+  const recommended = units.find(unit => unit.level === state.recommendedLevel);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -57,6 +62,12 @@ export default function Learn() {
           </div>
         </div>
 
+        {recommended && <a className="mb-4 block text-sm font-bold underline" href={"#" + recommended.id}>
+          Placement suggestion: {recommended.title} (Level {recommended.level})
+        </a>}
+        {deferred > 0 && <Link className="mb-4 block text-sm text-muted underline" href="/review">
+          Listening deferred: {deferred}
+        </Link>}
         {/* spaced repetition: surface due reviews */}
         {dueCount > 0 && (
           <Link
@@ -65,13 +76,13 @@ export default function Learn() {
           >
             <span className="flex items-center gap-2 font-extrabold">🔁 Review</span>
             <span className="rounded-full bg-on-accent/10 px-3 py-0.5 text-sm font-bold">
-              {dueCount} word{dueCount > 1 ? "s" : ""} due
+              {dueCount} item{dueCount > 1 ? "s" : ""} due
             </span>
           </Link>
         )}
 
         {units.map((unit) => (
-          <section key={unit.id} className="mb-8">
+          <section key={unit.id} id={unit.id} className="mb-8 scroll-mt-20">
             <div className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-elevated px-4 py-3">
               <span
                 className="flex h-10 w-10 items-center justify-center rounded-lg text-2xl"

@@ -83,7 +83,7 @@ function CloudHome() {
   if (!user) return <AuthScreen />;
   if (!username) return <UsernameSetup />;
   if (!state.placed)
-    return <Placement subtitle="Find your level" onSkip={() => setPlacement(1)} />;
+    return <Placement subtitle="Find your starting point" onSkip={() => setPlacement(1)} />;
   return <Splash subtitle="Loading…" />;
 }
 
@@ -246,7 +246,7 @@ function Placement({ subtitle, onSkip }: { subtitle: string; onSkip: () => void 
   return (
     <Splash subtitle={subtitle}>
       <p className="text-center text-muted">
-        Let&apos;s find your level with a quick placement check — about 10 taps.
+        Find a starting topic with 8–15 questions. Not sure? Choose “I don&apos;t know” instead of guessing.
       </p>
       <Link
         href="/diagnostic"

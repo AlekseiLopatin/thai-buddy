@@ -175,7 +175,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     },
     setName: name => change(s => ({ ...s, name: name.trim().slice(0, 80) || s.name })),
     setGender: gender => change(s => ({ ...s, gender })),
-    setPlacement: level => change(s => ({ ...s, placed: true, level })),
+    setPlacement: level => change(s => ({ ...s, placed: true, recommendedLevel: level })),
     completeLesson: (id, xp, sessionId, results = []) => change(s => finishLesson(s, id, xp, results), sessionId),
     updateUsername: async (name, gender) => {
       if (!userId || !ready || model.dirty) return { error: "Wait for your progress to finish saving first." };

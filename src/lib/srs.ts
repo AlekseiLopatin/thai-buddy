@@ -4,7 +4,14 @@ export interface Schedule { box: number; due: number; assessedAt?: number }
 type Schedules = Partial<Record<Skill, Schedule>>;
 // Retain a word-level summary for the map and legacy snapshots.
 export interface SrsCard { box: number; due: number; skills?: Schedules }
-export interface ReviewResult { wordId: string; skill: Skill; correct: boolean; at?: number }
+export interface ReviewResult { wordId: string; skill: Skill; correct: boolean; unknown?: boolean; assisted?: boolean; solvedWithHint?: boolean; at?: number }
+
+export function grade(results: ReviewResult[]) {
+  const hits = results.filter(r => r.correct).length;
+  const ratio = results.length ? hits / results.length : 0;
+  const passed = ratio >= 0.6 && results.some(r => r.correct && !r.wordId.startsWith("build:"));
+  return { passed, strong: passed && ratio >= 0.8, accuracy: Math.floor(100 * hits / (results.length || 1)) };
+}
 
 const DAY = 86_400_000;
 const intervals = [10 * 60_000, DAY, 3 * DAY, 7 * DAY, 14 * DAY, 30 * DAY, 60 * DAY];
@@ -51,11 +58,12 @@ export function scheduleReviews(cards: Record<string, SrsCard>, results: ReviewR
     const prior = attempts.get(key);
     if (!prior || (prior.correct && !result.correct)) attempts.set(key, result);
   }
-  for (const { wordId, skill, correct, at = now } of attempts.values()) {
+  for (const { wordId, skill, correct, solvedWithHint, at = now } of attempts.values()) {
     const skills = schedules(next[wordId]);
     const old = skills[skill];
-    if (correct && old && at < old.due) continue;
-    const box = correct && old ? Math.min(intervals.length, old.box + 1) : 1;
+    if ((correct || solvedWithHint) && old && at < old.due) continue;
+    const box = solvedWithHint && old ? old.box :
+      correct && old ? Math.min(intervals.length, old.box + 1) : 1;
     next[wordId] = summarize({
       ...skills, [skill]: { box, due: now + intervals[box - 1], assessedAt: at },
     });

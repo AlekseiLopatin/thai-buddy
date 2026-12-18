@@ -2,12 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { buildExercises, Exercise, lessonStats, replaceListening, retryLater, reviewExercises, skillOf } from "@/lib/exercises";
+import { Exercise, lessonStats, pairRetries, replaceListening, retryLater, sessionExercises, skillOf } from "@/lib/exercises";
+import { schedules } from "@/lib/srs";
 import { speakThai, stopSpeech } from "@/lib/speech";
 import { MuteNotice, useAudioMode } from "./AudioMode";
 import { ReviewResult, useProgress } from "@/lib/progress";
 import { Gender, Word } from "@/lib/types";
 import { displayThai } from "@/lib/polite";
+import MatchPairs from "./MatchPairs";
+import BuildSentence from "./BuildSentence";
+import { BUILDERS, type Builder } from "@/data/builders";
+import { renderSentence } from "@/data/sentences";
 import { SyncStatus } from "./ProgressBoundary";
 
 type Phase = "teach" | "quiz";
@@ -18,12 +23,14 @@ export default function LessonRunner({
   title,
   teach,
   reviewAt,
+  reviewBuilders,
 }: {
   words: Word[];
   lessonId?: string;
   title: string;
   teach: boolean;
   reviewAt?: number;
+  reviewBuilders?: Builder[];
 }) {
   const router = useRouter();
   const { state, completeLesson } = useProgress();
@@ -31,12 +38,16 @@ export default function LessonRunner({
   const gender = state.gender;
 
   const { muted, mute } = useAudioMode();
+  const reviewCards = reviewAt === undefined ? undefined : state.srs;
 
   const [phase, setPhase] = useState<Phase>(teach ? "teach" : "quiz");
   const [teachIdx, setTeachIdx] = useState(0);
   const [queue, setQueue] = useState<Exercise[]>(() => {
-    const initial = reviewAt === undefined ? buildExercises(words, state.srs) : reviewExercises(words, state.srs, reviewAt);
-    return muted ? replaceListening(initial, 0) : initial;
+    const initial = sessionExercises(words, state.srs, reviewAt);
+    if (!muted) return initial;
+    const available = reviewCards ? initial.filter(e =>
+      skillOf(e.kind) !== "listening" || !schedules(reviewCards[e.word.id]).reading) : initial;
+    return replaceListening(available, 0, reviewCards);
   });
   const [pos, setPos] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -47,10 +58,13 @@ export default function LessonRunner({
   const [results, setResults] = useState<ReviewResult[]>([]);
   const [done, setDone] = useState(false);
 
+  const builders = reviewBuilders ?? BUILDERS.filter(task => task.lessonId === lessonId);
+  const total = queue.length + builders.length;
+  const builder = builders[pos - queue.length];
   const ex = queue[pos];
 
   const teachingText = phase === "teach" ? displayThai(words[teachIdx], gender).thai : null;
-  const listening = phase === "quiz" && !done && !checked && ex.kind === "listen";
+  const listening = phase === "quiz" && !done && !checked && !builder && skillOf(ex.kind) === "listening";
 
   useEffect(() => {
     if (muted) return;
@@ -62,7 +76,7 @@ export default function LessonRunner({
   function readInstead(pause: boolean) {
     stopSpeech();
     if (pause) mute();
-    setQueue(q => replaceListening(q, pos));
+    setQueue(q => replaceListening(q, pos, reviewCards));
     setSelected(null);
     setAudioError(false);
     setSkipOpen(false);
@@ -104,10 +118,12 @@ export default function LessonRunner({
   // ---- Done ----
   if (done) {
     const stats = lessonStats(results);
+    const title = !results.length ? "Audio deferred" : stats.unknown === results.length ? "Saved for review" :
+      !lessonId ? "Review complete" : stats.strong ? "Lesson completed" :
+      stats.passed ? "Completed · Needs practice" : "Practice recommended";
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-5 px-6 text-center">
-        <span className="text-7xl">🌟</span>
-        <h1 className="text-3xl font-extrabold">Great job!</h1>
+        <h1 className="text-3xl font-extrabold">{title}</h1>
         <div className="flex gap-3">
           <Stat label="XP" value={`+${stats.xp}`} color="text-gold" />
           <Stat label="First-try accuracy" value={`${stats.accuracy}%`} color="text-brand" />
@@ -119,6 +135,15 @@ export default function LessonRunner({
               <dd className={total ? "font-bold" : "text-muted"}>{total ? `${correct}/${total}` : "Not assessed"}</dd>
             </div>
           ))}
+          {stats.builds.total > 0 && <div className="flex justify-between py-3">
+            <dt>Correct without extra hints</dt><dd className="font-bold">{stats.builds.independent}/{stats.builds.total}</dd>
+          </div>}
+          {stats.builds.assisted > 0 && <div className="flex justify-between py-3">
+            <dt>Hints used</dt><dd>{stats.builds.assisted}</dd>
+          </div>}
+          {stats.unknown > 0 && <div className="flex justify-between py-3">
+            <dt>I don&apos;t know</dt><dd className="font-bold">{stats.unknown}</dd>
+          </div>}
           <div className="flex justify-between py-3">
             <dt>Words to review</dt><dd className="font-bold">{stats.review}</dd>
           </div>
@@ -136,34 +161,57 @@ export default function LessonRunner({
     );
   }
 
+  function finish(updated: ReviewResult[]) {
+    if (updated.length) completeLesson(lessonId ?? "__review__", lessonStats(updated).xp, sessionId, updated);
+    setDone(true);
+  }
+
+  if (builder) {
+    return (
+      <Shell title={title} top={<TeachProgress idx={pos} total={total} />} onExit={() => router.replace("/learn")}>
+        <BuildSentence key={builder.id} task={builder} gender={gender} onFinish={result => {
+          const updated = [...results, result];
+          setResults(updated);
+          if (pos + 1 === total) finish(updated);
+          else setPos(pos + 1);
+        }} />
+      </Shell>
+    );
+  }
+
   const isCorrect = selected === ex.word.id;
 
-  function check() {
-    if (selected === null) return;
+  const unknown = checked && selected === null;
+  const solution = displayThai(ex.word, gender);
+
+  function check(choice: string | null) {
+    if (checked || (listening && audioError)) return;
+    setSelected(choice);
     setChecked(true);
-    const correct = selected === ex.word.id;
+    const correct = choice === ex.word.id;
     // Record each independent exercise once, never its prompted corrections.
-    if (!ex.retry) {
-      const result = { wordId: ex.word.id, skill: skillOf(ex.kind), correct, at: Date.now() };
+    if (!ex.retry && !ex.practiceOnly) {
+      const result = { wordId: ex.word.id, skill: skillOf(ex.kind), correct, unknown: choice === null, at: Date.now() };
       setResults(r => [...r, result]);
     }
-    if (!correct) setQueue(q => retryLater(q, pos));
+    if (!correct && !ex.practiceOnly && !(ex.retry && choice === null)) setQueue(q => retryLater(q, pos));
     setAudioError(false);
     setSkipOpen(false);
   }
 
-  function next() {
-    if (pos + 1 >= queue.length) {
-      completeLesson(lessonId ?? "__review__", lessonStats(results).xp, sessionId, results);
-      setDone(true);
+  function next(pairs: ReviewResult[] = []) {
+    stopSpeech();
+    const updated = pairs.length ? [...results, ...pairs] : results;
+    const pending = pairs.length ? [...queue, ...pairRetries(pairs, ex.options)] : queue;
+    if (pairs.length) setResults(updated);
+    if (pos + 1 >= pending.length + builders.length) {
+      finish(updated);
+      return;
     }
-    else {
-      // Resolve the next prompt before showing it, and keep it stable if mute expires.
-      if (muted && queue[pos + 1].kind === "listen") setQueue(replaceListening(queue, pos + 1));
-      setPos(pos + 1);
-      setSelected(null);
-      setChecked(false);
-    }
+    setQueue(muted ? replaceListening(pending, pos + 1, reviewCards) : pending);
+    setPos(pos + 1);
+    setSelected(null);
+    setChecked(false);
   }
 
   return (
@@ -173,55 +221,100 @@ export default function LessonRunner({
         <div className="h-4 flex-1 overflow-hidden rounded-full bg-line">
           <div
             className="h-full rounded-full bg-brand transition-all"
-            style={{ width: `${(pos / queue.length) * 100}%` }}
+            style={{ width: `${(pos / total) * 100}%` }}
           />
         </div>
       }
       onExit={() => router.replace("/learn")}
     >
-      <Prompt ex={ex} gender={gender} onReplay={() => {
-        setAudioError(false);
-        speakThai(displayThai(ex.word, gender).thai, () => setAudioError(true));
-      }} />
-      {listening && !muted && (
-        <div className="mb-4 flex flex-col items-center gap-2 text-center text-sm">
-          {audioError && <p role="alert">Thai audio is unavailable. Try replaying or switch to reading.</p>}
-          {skipOpen || audioError ? (
-            <div className="flex flex-wrap justify-center gap-2">
-              <button className="rounded-xl border border-line bg-surface px-3 py-3 font-bold" onClick={() => readInstead(false)}>Skip this exercise</button>
-              <button className="rounded-xl border border-line bg-surface px-3 py-3 font-bold" onClick={() => readInstead(true)}>Mute for 15 minutes</button>
+      {ex.kind === "pairs" ? (
+        <MatchPairs words={ex.options} gender={gender} onFinish={next} />
+      ) : <>
+        {ex.practiceOnly && <p className="text-center text-sm text-muted">Extra reading · No XP · Audio still due</p>}
+        <Prompt ex={ex} gender={gender} onReplay={() => {
+          setAudioError(false);
+          speakThai(displayThai(ex.word, gender).thai, () => setAudioError(true));
+        }} />
+        {listening && !muted && (
+          <div className="mb-4 flex flex-col items-center gap-2 text-center text-sm">
+            {audioError && <p role="alert">Thai audio is unavailable. Try replaying or switch to reading.</p>}
+            {skipOpen || audioError ? (
+              <div className="flex flex-wrap justify-center gap-2">
+                <button className="rounded-xl border border-line bg-surface px-3 py-3 font-bold" onClick={() => readInstead(false)}>Skip this exercise</button>
+                <button className="rounded-xl border border-line bg-surface px-3 py-3 font-bold" onClick={() => readInstead(true)}>Mute for 15 minutes</button>
+              </div>
+            ) : (
+              <button className="px-4 py-2 font-semibold underline" onClick={() => { stopSpeech(); setSkipOpen(true); }}>
+                I can&apos;t listen right now
+              </button>
+            )}
+          </div>
+        )}
+        {checked && ex.sentence ? <SentenceAnswer ex={ex} gender={gender} /> :
+          <Options ex={ex} gender={gender} selected={selected} checked={checked} onSelect={setSelected} />}
+        <Footer tone={checked && !unknown ? (isCorrect ? "good" : "bad") : "neutral"}>
+          {checked && ex.sentence ? (
+            <span className="font-bold">{isCorrect ? "Correct!" : unknown ? "For review" : "Try again later"}</span>
+          ) : unknown ? (
+            <div role="status" className="min-w-0 text-sm [overflow-wrap:anywhere]">
+              <p lang="th" className="font-thai text-xl font-bold leading-relaxed">{solution.thai}</p>
+              <p>{solution.roman} · <strong>{ex.word.en}</strong></p>
+              {ex.word.usage && <p className="mt-1 text-muted">{ex.word.usage}</p>}
+              <p className="mt-1 font-bold">{ex.retry ? "Saved for spaced review" : "Try again later in this session"}</p>
             </div>
+          ) : checked ? (
+            <span className={`font-extrabold ${isCorrect ? "text-brand-dark" : "text-danger"}`}>
+              {isCorrect ? "Nice! 🎉" : `Answer: ${ex.word.en}`}
+            </span>
           ) : (
-            <button className="px-4 py-2 font-semibold underline" onClick={() => { stopSpeech(); setSkipOpen(true); }}>
-              I can&apos;t listen right now
-            </button>
+            <button className="py-3 font-bold text-muted underline" disabled={listening && audioError}
+              onClick={() => check(null)}>I don&apos;t know</button>
           )}
-        </div>
-      )}
-      <Options ex={ex} gender={gender} selected={selected} checked={checked} onSelect={setSelected} />
-      <Footer tone={checked ? (isCorrect ? "good" : "bad") : "neutral"}>
-        {checked ? (
-          <span className={`font-extrabold ${isCorrect ? "text-brand-dark" : "text-danger"}`}>
-            {isCorrect ? "Nice! 🎉" : `Answer: ${ex.word.en}`}
-          </span>
-        ) : (
-          <span className="text-sm text-muted">Pick an answer</span>
-        )}
-        {checked ? (
-          <PrimaryBtn onClick={next}>Continue</PrimaryBtn>
-        ) : (
-          <PrimaryBtn onClick={check} disabled={selected === null || (listening && audioError)}>
-            Check
-          </PrimaryBtn>
-        )}
-      </Footer>
+          {checked ? (
+            <PrimaryBtn onClick={() => next()}>Continue</PrimaryBtn>
+          ) : (
+            <PrimaryBtn onClick={() => check(selected)} disabled={selected === null || (listening && audioError)}>
+              Check
+            </PrimaryBtn>
+          )}
+        </Footer>
+      </>}
     </Shell>
+  );
+}
+
+function SentenceAnswer({ ex, gender }: { ex: Exercise; gender: Gender }) {
+  const { muted } = useAudioMode();
+  const [failed, setFailed] = useState(false);
+  const line = ex.sentence!;
+  const solution = renderSentence(line, gender);
+  return (
+    <section role="status" className="space-y-2 border-t border-line py-4 text-center">
+      <p className="font-thai text-2xl font-bold leading-relaxed" lang="th">{solution.thai}</p>
+      <p className="text-sm text-muted">{solution.roman}</p>
+      <p className="font-bold">{line.english}</p>
+      <p className="text-sm">{line.note}</p>
+      {!muted && <button className="py-2 font-bold underline"
+        onClick={() => speakThai(solution.thai, () => setFailed(true))}>Play sentence</button>}
+      {failed && <p>Thai audio is unavailable.</p>}
+    </section>
   );
 }
 
 function Prompt({ ex, gender, onReplay }: { ex: Exercise; gender: Gender; onReplay: () => void }) {
   const { muted } = useAudioMode();
   const d = displayThai(ex.word, gender);
+  if (ex.sentence) {
+    return (
+      <PromptShell title="Complete the sentence">
+        <div className="space-y-2 text-center">
+          <p className="text-sm text-muted">{ex.sentence.scene}</p>
+          <p className="text-lg font-bold">{ex.sentence.english}</p>
+          <p lang="th" className="font-thai text-3xl leading-relaxed">{renderSentence(ex.sentence, gender).prompt}</p>
+        </div>
+      </PromptShell>
+    );
+  }
   if (ex.kind === "pickImage") {
     return (
       <PromptShell title="Tap the matching picture">
@@ -231,7 +324,7 @@ function Prompt({ ex, gender, onReplay }: { ex: Exercise; gender: Gender; onRepl
           className="flex flex-col items-center gap-1 rounded-3xl border-2 border-line px-10 py-6 active:scale-95"
         >
           <span className="font-thai text-5xl font-bold leading-relaxed">{d.thai}</span>
-          <span className="text-sm text-muted">{d.roman} {!muted && "🔊"}</span>
+          {!muted && <span aria-hidden="true">🔊</span>}
         </button>
       </PromptShell>
     );
@@ -247,14 +340,14 @@ function Prompt({ ex, gender, onReplay }: { ex: Exercise; gender: Gender; onRepl
     return (
       <PromptShell title="Choose the Thai word">
         <div className="flex flex-col items-center gap-2">
-          <span className={ex.word.category === "Numbers" ? "text-3xl font-bold sm:text-5xl" : "text-7xl"}>{ex.word.emoji}</span>
+          {ex.word.category !== "Numbers" && <span className="text-7xl">{ex.word.emoji}</span>}
           <span className="text-3xl font-extrabold capitalize">{ex.word.en}</span>
         </div>
       </PromptShell>
     );
   }
   return (
-    <PromptShell title="What did you hear?">
+    <PromptShell title={ex.kind === "listenEnglish" ? "What does the audio mean?" : "What did you hear?"}>
       <button
         onClick={onReplay}
         className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-brand bg-brand-soft text-5xl active:scale-95"
@@ -305,11 +398,12 @@ function Options({
             {/* Pictures always carry an English label so icons are never ambiguous. */}
             {ex.kind === "pickImage" && (
               <>
-                <span className={opt.category === "Numbers" ? "text-lg tabular-nums sm:text-3xl" : "text-5xl"}>{opt.emoji}</span>
+                <span className="text-5xl">{opt.emoji}</span>
                 <span className="max-w-full text-sm font-bold capitalize text-muted [overflow-wrap:anywhere]">{opt.en}</span>
               </>
             )}
-            {ex.kind === "pickEnglish" && <span className="capitalize">{opt.en}</span>}
+            {(ex.kind === "pickEnglish" || ex.kind === "listenEnglish") && <span className="capitalize">{opt.en}</span>}
+            {ex.sentence && <span lang="th" className="font-thai text-2xl">{opt.thai}</span>}
             {(ex.kind === "pickThai" || ex.kind === "listen") && (
               <span className="font-thai text-2xl">{displayThai(opt, gender).thai}</span>
             )}

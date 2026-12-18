@@ -18,7 +18,7 @@ export interface ProfileRow {
   today_date: string | null;
   today_xp: number;
   completed_lessons: string[] | null;
-  srs: ProgressState["srs"] | null;
+  srs: Record<string, unknown> | null;
   updated_at: string | null;
   xp_sessions?: string[];
 }
@@ -45,12 +45,13 @@ export function stateToRow(s: ProgressState): Partial<ProfileRow> {
     today_date: s.todayDate,
     today_xp: s.todayXp,
     completed_lessons: s.completedLessons,
-    srs: s.srs,
+    // Private JSON metadata, ignored by the legacy card parser.
+    srs: s.recommendedLevel ? { ...s.srs, __placement: s.recommendedLevel } : s.srs,
   };
 }
 
 export function rowToState(row: ProfileRow): Partial<ProgressState> {
-  return {
+  return normalizeProgress({
     name: row.display_name || row.username,
     gender: row.gender ?? "female",
     placed: row.placed,
@@ -62,8 +63,9 @@ export function rowToState(row: ProfileRow): Partial<ProgressState> {
     todayDate: row.today_date,
     todayXp: row.today_xp ?? 0,
     completedLessons: row.completed_lessons ?? [],
-    srs: row.srs ?? {},
-  };
+    recommendedLevel: row.srs?.__placement,
+    srs: row.srs,
+  });
 }
 
 export async function loadProfile(userId: string): Promise<ProfileRow | null> {
