@@ -1,4 +1,5 @@
 import { Word } from "@/lib/types";
+import { MARKET_REVIEW, PRICES, SHOPPING } from "./market";
 
 /**
  * Seed vocabulary. The "picture" for each word is an emoji glyph (or, for numbers,
@@ -38,6 +39,8 @@ export const WORDS: Word[] = [
   { id: "n10000", thai: "หมื่น", roman: "mùuen", en: "ten thousand", emoji: "10,000", category: "Numbers", level: 1 },
   { id: "n100000", thai: "แสน", roman: "sǎaen", en: "hundred thousand", emoji: "100,000", category: "Numbers", level: 1 },
   { id: "n1000000", thai: "ล้าน", roman: "láan", en: "million", emoji: "1,000,000", category: "Numbers", level: 1 },
+
+  ...PRICES,
 
   // Colors
   { id: "red", thai: "แดง", roman: "daaeng", en: "red", emoji: "🔴", category: "Colors", level: 1 },
@@ -100,6 +103,7 @@ export const WORDS: Word[] = [
   { id: "want", thai: "เอา", roman: "ao", en: "to take / want", emoji: "🤲", category: "Market", level: 3 },
   { id: "delicious", thai: "อร่อย", roman: "à-ràwy", en: "delicious", emoji: "😋", category: "Market", level: 3, polite: "statement" },
   { id: "money", thai: "เงิน", roman: "ngoen", en: "money", emoji: "💰", category: "Market", level: 3 },
+  ...SHOPPING,
 
   // Places
   { id: "house", thai: "บ้าน", roman: "bâan", en: "house", emoji: "🏠", category: "Places", level: 3 },
@@ -146,11 +150,11 @@ export const WORDS: Word[] = [
   { id: "imfine", thai: "สบายดี", roman: "sà-baai-dii", en: "I'm fine", emoji: "😊", category: "Greetings", level: 1, polite: "statement" },
 
   // ---------- Level 1 — Pronouns ----------
-  { id: "i_m", thai: "ผม", roman: "phǒm", en: "I (male)", emoji: "👨", category: "Pronouns", level: 1 },
-  { id: "i_f", thai: "ฉัน", roman: "chǎn", en: "I (female)", emoji: "👩", category: "Pronouns", level: 1 },
-  { id: "you", thai: "คุณ", roman: "khun", en: "you", emoji: "🫵", category: "Pronouns", level: 1 },
+  { id: "i_m", thai: "ผม", roman: "phǒm", en: "I (polite, usually male)", emoji: "👨", category: "Pronouns", level: 1, usage: "Thai speakers often leave out I or you when the context is clear. At a stall you can order without saying who wants the item." },
+  { id: "i_f", thai: "ฉัน", roman: "chǎn", en: "I (often female)", emoji: "👩", category: "Pronouns", level: 1, usage: "ฉัน is one option, not a required translation of I. With people they know, some speakers use their own name or nickname instead." },
+  { id: "you", thai: "คุณ", roman: "khun", en: "you", emoji: "🫵", category: "Pronouns", level: 1, usage: "คุณ is polite, but repeating it can sound formal. When speaking directly to someone, you can often leave it out." },
   { id: "heshe", thai: "เขา", roman: "khǎo", en: "he / she", emoji: "🧑", category: "Pronouns", level: 1, usage: "In everyday conversation you may hear kháo with a high tone." },
-  { id: "we", thai: "เรา", roman: "rao", en: "we", emoji: "👥", category: "Pronouns", level: 1 },
+  { id: "we", thai: "เรา", roman: "rao", en: "we / I among friends", emoji: "👥", category: "Pronouns", level: 1, usage: "เรา can refer to a group or just the speaker. Among friends it can mean I instead of ผม or ฉัน. Listen to the context." },
 
   // ---------- Level 2 — Time ----------
   { id: "today", thai: "วันนี้", roman: "wan-níi", en: "today", emoji: "📅", category: "Time", level: 2 },
@@ -236,5 +240,5 @@ export const WORDS: Word[] = [
 ];
 
 export const WORD_BY_ID: Record<string, Word> = Object.fromEntries(
-  WORDS.map((w) => [w.id, w]),
+  [...WORDS, ...MARKET_REVIEW].map((w) => [w.id, w]),
 );

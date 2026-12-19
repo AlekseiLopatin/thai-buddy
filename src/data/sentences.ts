@@ -21,6 +21,14 @@ function line(target: string, alternatives: string, scene: string, english: stri
 }
 
 export const SENTENCES: Sentence[] = [
+  line("n11","n10 n12 n15","At a stall","This one is eleven baht.","อันนี้_บาท","an-níi _ bàat","Eleven ends in เอ็ด."),
+  line("n16","n6 n10 n19","At a stall","This one is sixteen baht.","อันนี้_บาท","an-níi _ bàat","สิบ before หก makes sixteen."),
+  line("n21","n11 n20 n22","At a fruit stall","An orange costs twenty-one baht.","ส้มลูกละ_บาท","sôm lûuk lá _ bàat","ลูกละ means per fruit. You might hear yîip-èt for twenty-one."),
+  line("n90","n9 n19 n60","Buying fruit","Ninety baht per kilo.","กิโลละ_บาท","gì-loo lá _ bàat","เก้าสิบ is nine tens. สิบเก้า is nineteen."),
+  line("n45","n35 n40 n50","Paying","The total is forty-five baht.","ทั้งหมด_บาท","tháng-mòt _ bàat","ทั้งหมด signals the total."),
+  line("per_kilo","per_piece half_kilo kilo","Buying mangoes","How much are mangoes per kilo?","มะม่วง_เท่าไหร่","má-mûang _ thâo-rài","กิโลละ asks about the rate per kilo, not the price of a single fruit.","question"),
+  line("cash","change kilo piece","Paying","I'll pay in cash.","จ่าย_","jàai _","เงินสด is cash. เงินทอน is the change you receive."),
+  line("bag","cash piece kilo","At checkout","One bag, please.","ขอ_หนึ่งใบ","khǎaw _ nùeng bai","ใบ counts bags here."),
   line("thanks", "hello yes bye", "After receiving help", "Thank you for helping.", "_ที่ช่วย", "_ thîi chûai", "ที่ช่วย adds what you are grateful for."),
   line("imfine", "sorry hello bye", "Catching up", "I'm fine, thank you.", "_ ขอบคุณ", "_ khàawp-khun", "สบายดี answers a question about how you are."),
   line("no_offer", "yes no_stock no_permission", "At checkout", "I don't want a bag.", "_ถุง", "_ thǔng", "ไม่เอา declines an offer. ถุง is a bag."),
@@ -29,7 +37,7 @@ export const SENTENCES: Sentence[] = [
   line("n30", "n20 n50 n10", "At a stall", "This one is thirty baht.", "อันนี้_บาท", "an-níi _ bàat", "บาท follows the amount."),
   line("n10000", "n1000 n100000 n1000000", "Rent", "The rent is ten thousand baht.", "ค่าเช่าหนึ่ง_บาท", "khâa-châo nùeng _ bàat", "หนึ่งหมื่น is one unit of ten thousand."),
   line("yellow", "black red green", "Choosing a shirt", "I'd like the yellow one.", "เอาสี_", "ao sǐi _", "สี introduces a colour."),
-  line("we", "you heshe i_m", "Planning a trip", "We're going to the market.", "_ไปตลาด", "_ bpai dtà-làat", "เรา is the subject here."),
+  line("we", "you heshe i_m", "Speaking for your group", "We're going to the market.", "_ไปตลาด", "_ bpai dtà-làat", "Here เรา means we. With friends, เรา can also mean I."),
   line("coffee", "rice egg water", "At a café", "One cup of coffee, please.", "เอา_หนึ่งแก้ว", "ao _ nùeng gâaew", "The drink goes before the quantity."),
   line("rice", "egg water noodles", "Ordering lunch", "One plate of rice, please.", "ขอ_หนึ่งจาน", "khǎaw _ nùeng jaan", "ขอ makes a request. จาน counts plates."),
   line("ice", "milk coffee tea", "Ordering a drink", "No ice, please.", "ไม่เอา_", "mâi ao _", "ไม่เอา comes before what you decline."),

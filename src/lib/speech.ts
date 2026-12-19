@@ -22,7 +22,7 @@ export function stopSpeech() {
   if (typeof window !== "undefined") window.speechSynthesis?.cancel();
 }
 
-export function speakThai(text: string, onUnavailable?: () => void): boolean {
+export function speakThai(text: string, onUnavailable?: () => void, rate = 0.85): boolean {
   if (typeof window === "undefined" || mutedUntil() > Date.now()) return false;
   stopSpeech();
   const synth = window.speechSynthesis;
@@ -41,7 +41,7 @@ export function speakThai(text: string, onUnavailable?: () => void): boolean {
     active = utterance;
     utterance.lang = "th-TH";
     if (thai) utterance.voice = thai;
-    utterance.rate = 0.85;
+    utterance.rate = rate;
     // Cancelling an old prompt must not flag the next one as broken.
     utterance.onerror = () => {
       if (active !== utterance) return;

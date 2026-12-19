@@ -7,8 +7,8 @@ import { finishLesson, initialProgress, normalizeProgress, dueWordIds } from "..
 import type { ReviewResult } from "../src/lib/srs";
 
 test("every lesson has a distinct builder with complete feedback and a polite ending", () => {
-  assert.equal(BUILDERS.length, 40);
-  assert.equal(new Set(BUILDERS.map(b => b.english)).size, 40);
+  assert.equal(BUILDERS.length, ALL_LESSONS.length);
+  assert.equal(new Set(BUILDERS.map(b => b.english)).size, ALL_LESSONS.length);
   assert.deepEqual(BUILDERS.map(b => b.lessonId).sort(), ALL_LESSONS.map(l => l.id).sort());
   for (const b of BUILDERS) {
     assert.equal(b.extras?.length ?? 0, Math.max(0, b.level - 3));

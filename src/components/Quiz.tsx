@@ -17,7 +17,7 @@ export default function Quiz({ title, lessonId, questions, onExit, onFinish }: {
   onFinish: () => void;
 }) {
   const { completeLesson } = useProgress();
-  const { muted, mute } = useAudioMode();
+  const { muted, mute, manualResume } = useAudioMode();
   const [sessionId] = useState(() => crypto.randomUUID());
   const [queue, setQueue] = useState(questions);
   const [pos, setPos] = useState(0);
@@ -39,11 +39,11 @@ export default function Quiz({ title, lessonId, questions, onExit, onFinish }: {
   const blocked = audio && (failed || muted);
 
   useEffect(() => {
-    if (audio && !muted && !done && !checked) {
+    if (audio && !done && !checked) {
       speakThai(example.exampleThai, () => setFailed(true));
     }
     return stopSpeech;
-  }, [audio, example, pos, muted, done, checked]);
+  }, [audio, example, pos, manualResume, done, checked]);
 
   function replay() {
     setFailed(false);
@@ -113,7 +113,10 @@ export default function Quiz({ title, lessonId, questions, onExit, onFinish }: {
               onClick={replay}>{failed ? "Try audio again" : "Play audio"}</button>}
             {blocked && !checked && <p role="alert">{muted ? "Tone practice needs audio." : "Thai audio is unavailable."}</p>}
             {!checked && (tones ?
-              <button className="py-2 underline" onClick={onExit}>{blocked ? "Back to letters" : "I can't listen right now"}</button> :
+              <button className="py-2 underline" onClick={() => {
+                if (!blocked) mute();
+                onExit();
+              }}>{blocked ? "Back to letters" : "I can't listen right now"}</button> :
               <div className="flex flex-wrap justify-center gap-4 text-sm font-bold underline">
                 <button className="py-2" onClick={() => readInstead(false)}>Read instead</button>
                 <button className="py-2" onClick={() => readInstead(true)}>Mute for 15 minutes</button>

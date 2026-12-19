@@ -7,7 +7,7 @@ import { lessonStats, pairRetries, sessionExercises, skillOf } from "../src/lib/
 import { scheduleReviews, type ReviewResult } from "../src/lib/srs";
 
 test("sentence bank uses distinct choices, a single blank and one polite ending", () => {
-  assert.ok(SENTENCES.length >= 30 && SENTENCES.length <= 40);
+  assert.ok(SENTENCES.length >= 46);
   for (const line of SENTENCES) {
     assert.ok(ALL_LESSONS.some(l => l.wordIds.includes(line.target)));
     const words = [line.target, ...line.alternatives].map(id => WORD_BY_ID[id]);

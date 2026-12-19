@@ -3,10 +3,12 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { MUTE_DURATION, mutedUntil, setMutedUntil } from "@/lib/speech";
 
-const AudioMode = createContext({ muted: false, mute: () => {}, resume: () => {} });
+const AudioMode = createContext({ muted: false, manualResume: 0, mute: () => {}, resume: () => {} });
 export const useAudioMode = () => useContext(AudioMode);
 
 export default function AudioModeProvider({ children }: { children: React.ReactNode }) {
+  // Only an explicit resume may replay a prompt already on screen.
+  const [manualResume, setManualResume] = useState(0);
   const [until, setUntil] = useState(() => {
     const saved = mutedUntil();
     return saved > Date.now() ? saved : 0;
@@ -29,7 +31,9 @@ export default function AudioModeProvider({ children }: { children: React.ReactN
   }, [until]);
 
   return (
-    <AudioMode.Provider value={{ muted: !!until, mute: () => change(Date.now() + MUTE_DURATION), resume: () => change(0) }}>
+    <AudioMode.Provider value={{ muted: !!until, manualResume,
+      mute: () => change(Date.now() + MUTE_DURATION),
+      resume: () => { change(0); setManualResume(n => n + 1); } }}>
       {children}
     </AudioMode.Provider>
   );

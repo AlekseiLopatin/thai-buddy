@@ -7,7 +7,7 @@ import LessonRunner from "@/components/LessonRunner";
 import { useAudioMode, MuteNotice } from "@/components/AudioMode";
 import { reviewSelection } from "@/lib/exercises";
 import { WORD_BY_ID } from "@/data/words";
-import { BUILDERS, type Builder } from "@/data/builders";
+import { REVIEW_BUILDERS, type Builder } from "@/data/builders";
 import { dueWordIds, useProgress } from "@/lib/progress";
 import { Word } from "@/lib/types";
 
@@ -31,7 +31,7 @@ export default function ReviewPage() {
     if (!review || (!muted && review.deferred && !review.words.length && !review.builders.length)) {
       const at = Date.now();
       const { available: due, deferred } = reviewSelection(dueWordIds(state.srs, at), state.srs, at, muted);
-      const builders = due.flatMap(id => BUILDERS.filter(task => task.id === id)).slice(0, 2);
+      const builders = due.flatMap(id => REVIEW_BUILDERS.filter(task => task.id === id)).slice(0, 2);
       const words = due.map(id => WORD_BY_ID[id]).filter(Boolean).slice(0, MAX_REVIEW - builders.length);
       setReview({ words, builders, at, deferred });
     }

@@ -1,5 +1,6 @@
 import { Lesson, Level, Unit, Word } from "@/lib/types";
 import { WORDS } from "./words";
+import { MARKET_LESSONS } from "./market";
 
 // Each category becomes a Unit; its words are chunked into lessons of ~3.
 // Warm "Refined Ember" palette — gold, olive, bronze, terracotta (no bright colors).
@@ -11,6 +12,8 @@ const TERRA = "#b85042";
 const UNIT_META: Record<string, { emoji: string; color: string }> = {
   Greetings: { emoji: "👋", color: GOLD },
   Numbers: { emoji: "🔢", color: OLIVE },
+  Prices: { emoji: "🏷️", color: BRONZE },
+  Shopping: { emoji: "🧺", color: OLIVE },
   Colors: { emoji: "🎨", color: BRONZE },
   Food: { emoji: "🍜", color: TERRA },
   Family: { emoji: "👨‍👩‍👧", color: GOLD },
@@ -54,7 +57,7 @@ function buildUnits(): Unit[] {
     const meta = UNIT_META[category] ?? { emoji: "📘", color: "#777777" };
     const lessons: Lesson[] = chunk(words, LESSON_SIZE).map((group, i) => ({
       id: `${category.toLowerCase()}-${i + 1}`,
-      title: `${category} ${i + 1}`,
+      title: MARKET_LESSONS[`${category.toLowerCase()}-${i + 1}`] ?? `${category} ${i + 1}`,
       emoji: meta.emoji,
       level,
       // Revisit earlier vocabulary in short final chunks without moving lesson IDs.

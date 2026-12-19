@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { bargain, confirmScarfPrice } from "./market-browser";
+import { SHORT_TWENTIES } from "../src/data/market";
+import { marketMission, variants } from "../src/lib/conversation";
 import { WORDS, WORD_BY_ID } from "../src/data/words";
 import { displayThai } from "../src/lib/polite";
 import { PRACTICE_TONES as TONES } from "../src/lib/letter-quiz";
@@ -28,6 +31,7 @@ async function openReview(page: Page, speech = true) {
       cancel: () => {},
       speak: (u: SpeechSynthesisUtterance) => {
         sessionStorage.setItem("spoken", u.text);
+        sessionStorage.setItem("rate", String(u.rate));
         u.dispatchEvent(new Event("start"));
       },
     } });
@@ -36,6 +40,58 @@ async function openReview(page: Page, speech = true) {
 }
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+test("full and fast 21 share one spelling and one listening card", async ({page}) => {
+  await openReview(page);
+  await page.goto(origin + "/lesson/prices-3");
+  await expect(page.getByText("Real Thai · 21")).toBeVisible();
+  const spoken = () => page.evaluate(() => sessionStorage.getItem("spoken"));
+  await page.getByRole("button",{name:/Full price/}).click();
+  expect(await spoken()).toBe("ยี่สิบเอ็ดบาท");
+  await page.getByRole("button",{name:/Fast speech/}).click();
+  expect(await spoken()).toBe("ยีบเอ็ดบาท");
+  await expect(page.locator("body")).not.toContainText("ยีบเอ็ด");
+  await page.evaluate(() => {
+    const guest = JSON.parse(localStorage.getItem("thai-buddy-guest-v2")!);
+    guest.state.srs = {n21:{box:1,due:1,skills:{listening:{box:1,due:1}}}};
+    localStorage.setItem("thai-buddy-guest-v2",JSON.stringify(guest));
+  });
+  await page.goto(origin+"/review");
+  await button(page,"Play audio").click();
+  expect(await spoken()).toBe("ยีบเอ็ดบาท");
+  await expect(page.locator("main")).not.toContainText("ยี่สิบเอ็ด");
+  await button(page,"฿21").click();
+  await button(page,"Check").click();
+  await expect(page.locator("footer")).toContainText("ยี่สิบเอ็ดบาท");
+  await button(page,"Continue").click();
+  await expect(page.locator("dd")).toHaveText(["Not assessed","1/1","Not assessed","0"]);
+  await expect(page.getByText("+12")).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem("thai-buddy-muted-until",String(Date.now()+900000)));
+  await page.goto(origin+"/lesson/prices-3");
+  await expect(page.getByRole("button",{name:/Fast speech/})).toBeDisabled();
+  await expect(page.getByText("yîip-èt bàat",{exact:true})).toBeVisible();
+});
+
+test("spoken pronouns and shopping examples fit narrow screens", async ({page}) => {
+  await openReview(page);
+  await page.setViewportSize({width:320,height:680});
+  await page.goto(origin+"/lesson/pronouns-1");
+  await expect(page.getByText(/often leave out/)).toBeVisible();
+  await button(page,"Next").click();
+  await page.getByText("เมย์หิว").click();
+  expect(await page.evaluate(()=>sessionStorage.getItem("spoken"))).toBe("เมย์หิว");
+  for(let i=0;i<3;i++) await button(page,"Next").click();
+  await expect(page.getByText("เราหิว",{exact:true})).toBeVisible();
+  await expect(page.getByText("เราสองคนหิว",{exact:true})).toBeVisible();
+  for(const id of ["prices-3","prices-5","shopping-1","shopping-2","shopping-3"]) {
+    await page.goto(origin+"/lesson/"+id);
+    await expect(button(page,"Next")).toBeVisible();
+    for(let i=0;i<5;i++) {
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      if(i<4) await button(page,"Next").click();
+    }
+  }
+});
 
 test("retake distinguishes unknown, handles missing audio, keeps guest progress", async ({page}) => {
   await openReview(page, false);
@@ -450,3 +506,245 @@ test("pair errors, unknown answers and sentence retries preserve first attempts 
   expect(cards.rice.skills.reading.box).toBe(1);
   expect(cards.water.skills.reading.box).toBe(3);
 });
+
+for (const mode of ["audio", "muted", "missing voice"]) {
+  test("market conversation: " + mode, async ({page}) => {
+    if (mode === "audio") await page.setViewportSize({width:1280,height:800});
+    await openReview(page, mode !== "missing voice");
+    await page.goto(origin + "/learn");
+    await page.getByRole("link", {name:/Conversations/}).click();
+    const guest = () => page.evaluate(() => localStorage.getItem("thai-buddy-guest-v2"));
+    const before = await guest();
+    await button(page,"Start conversation").click();
+    const title = page.locator("h1");
+    await expect(title).toContainText("Buy ");
+    const goal = await title.innerText();
+    const choices = variants.map(v => marketMission("female",v)).filter(m => goal.includes(m.goal));
+    const order = choices[0].order;
+    if (mode === "missing voice") await expect(page.getByText(/Thai audio unavailable/)).toBeVisible();
+    if (mode === "muted") await button(page,"I don’t know").click();
+    else await button(page,"English").click();
+    for (const tile of order) await button(page,tile.thai).filter({visible:true}).click();
+    await button(page,"Check").click();
+    await expect(page.locator("footer")).toContainText("How much");
+    if (mode === "muted") await button(page,"I can’t listen right now").click();
+    await button(page,"Ask to repeat").click();
+    const log = page.getByRole("log");
+    if (mode === "audio") {
+      await expect(log).not.toContainText("บาท");
+      expect(await page.evaluate(() => Number(sessionStorage.getItem("rate")))).toBeCloseTo(0.6);
+    }
+    const text = mode === "audio" ? await page.evaluate(() => sessionStorage.getItem("spoken")) :
+      await log.locator("p[lang=th]").last().innerText();
+    const m = choices.find(c => {
+      const spoken = c.vendorLines()[1].thai;
+      return text === spoken || text === spoken.replace("ยี่สิบ","ยีบ");
+    })!;
+    expect(m).toBeDefined();
+    const right = "฿"+m.total;
+    await page.locator("footer button").filter({hasText:/฿/}).filter({hasNotText:new RegExp("^"+right+"$")}).first().click();
+    await expect(page.locator("footer")).toContainText("Try again");
+    if (mode === "muted") {
+      await button(page,"Resume audio").click();
+      await expect(log).toContainText(m.vendorLines()[1].thai);
+      await expect(button(page,"I can’t listen right now")).toBeVisible();
+    }
+    await button(page,right).click();
+    const bag = mode === "audio" ? "yes" : "no";
+    await page.getByRole("button",{name: new RegExp(m.replies[bag].english)}).click();
+    await expect(log).toContainText(m.vendorLines(bag)[3].thai);
+    expect(await guest()).toBe(before);
+    await button(page,m.replies[m.payment].thai).click();
+    const saved = await guest();
+    const xp = mode === "muted" ? 5 : 8;
+    if (SHORT_TWENTIES["n"+m.total]) await expect(log.locator("summary").first()).toContainText("Real Thai");
+    const stored = JSON.parse(saved!).state;
+    expect(stored).toMatchObject({xp:50+xp,todayXp:xp,streak:1,completedLessons:[]});
+    expect(Object.keys(stored.srs["n"+m.total].skills)).toEqual([mode === "audio" ? "listening" : "reading"]);
+    expect(stored.srs.seller_bag).toBeUndefined();
+    await button(page,"View results").click();
+    await expect(page.getByText("+"+xp+" XP",{exact:true})).toBeVisible();
+    await expect(page.getByText("Daily goal: "+xp+"/30 XP")).toBeVisible();
+    await expect(page.locator("dd")).toHaveText([mode === "muted" ? "Shown" : "With help","After retry","Your choice","Correct"]);
+    await expect(page.locator("dl")).toContainText(mode === "audio" ? "Listening" : "Reading");
+    await button(page,"Try another order").click();
+    await expect(title).not.toHaveText(goal);
+    expect(await guest()).toBe(saved);
+    await page.reload();
+    await expect(button(page,"Start conversation")).toBeVisible();
+    expect(await guest()).toBe(saved);
+    if (mode === "muted") {
+      const id = "build:order-"+m.item+"-"+m.quantity;
+      expect(stored.srs[id].skills.recall.box).toBe(1);
+      expect(stored.srs.cls_fruit).toBeUndefined();
+      await page.evaluate(key => {
+        const data = JSON.parse(localStorage.getItem("thai-buddy-guest-v2")!);
+        const card = data.state.srs[key];
+        card.skills.recall.due = 1;
+        data.state.srs = {[key]:card};
+        localStorage.setItem("thai-buddy-guest-v2",JSON.stringify(data));
+      },id);
+      await page.goto(origin+"/review");
+      await expect(page.getByText("Build the sentence")).toBeVisible();
+      await expect(page.locator("main")).toContainText("I'd like "+m.quantity+" "+m.item);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+async function askAndConfirm(page: Page, scarf = false) {
+  await button(page,"เท่าไหร่").click();
+  await button(page,"คะ").click();
+  await button(page,"Check").click();
+  const footer = page.locator("footer");
+  await expect(footer).toContainText("How much in total?");
+  await button(page,"Ask to repeat").click();
+  if (scarf) return confirmScarfPrice(page);
+  await button(page,"I don’t know").click();
+  const price = Number((await footer.getByRole("status").innerText()).match(/฿(\d+)/)![1]);
+  await button(page,"฿"+price).click();
+}
+
+test("Challenge on a narrow screen: revise, ask, confirm and pay",async ({page}) => {
+  await page.setViewportSize({width:320,height:700});
+  await openReview(page,false);
+  await page.goto(origin+"/conversations");
+  await button(page,"Challenge").click();
+  await button(page,"Start conversation").click();
+  const title = page.locator("h1");
+  await expect(title).toContainText("Buy ");
+  const goal = await title.innerText();
+  const v = variants.find(v => goal.includes("Buy "+v.quantity+" "+v.item))!;
+  const m = marketMission("female",v);
+  const footer = page.locator("footer");
+  await button(page,"Hint").click();
+  for (const t of m.order) await button(page,t.thai).click();
+  await button(page,"Check").click();
+  await footer.locator("button span[lang=th]").first().click();
+  await askAndConfirm(page);
+  await button(page,m.replies.no.thai).click();
+  await button(page,goal.includes("QR") ? m.replies.QR.thai : m.replies.cash.thai).click();
+  await expect(footer).toContainText(/View results|Adjust your payment/);
+  if (await footer.getByText("Adjust your payment").count())
+    await button(page,"งั้นจ่ายเงินสดค่ะ").click();
+  await button(page,"View results").click();
+  await expect(page.locator("dd").nth(0)).toHaveText("With help");
+  await expect(page.getByText(await page.locator("dd").count() === 7 ? "+15 XP" : "+14 XP",{exact:true})).toBeVisible();
+  await expect(page.locator("dd").nth(2)).toHaveText("Correct");
+  await expect(page.locator("dd").nth(3)).toHaveText("Shown");
+  await expect(page.locator("dl")).toContainText("Reading");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+for (const leave of [true,false]) test("souvenir stall: " + (leave ? "leave" : "buy"),async ({page}) => {
+  await openReview(page);
+  await page.goto(origin+"/conversations");
+  await button(page,"Bargaining").click();
+  await expect(page.getByText(/When to bargain/)).toBeVisible();
+  await button(page,"Start conversation").click();
+  const goal = page.locator("h1");
+  await expect(goal).toContainText("scarf");
+  const qr = (await goal.innerText()).includes("QR");
+  await button(page,"ขอดูหมวกค่ะ").click();
+  const footer = page.locator("footer");
+  await footer.getByText("ขอดูผ้าพันคอค่ะ",{exact:true}).click();
+  await askAndConfirm(page,true);
+  const discount = await bargain(page);
+  await button(page,leave ? "ยังไม่เอา ขอบคุณค่ะ" : "ตกลง เอาค่ะ").click();
+  if (!leave) {
+    await button(page,"เอาถุงค่ะ").click();
+    await button(page,qr ? "สแกนจ่ายค่ะ" : "จ่ายเงินสดค่ะ").click();
+  }
+  await button(page,"View results").click();
+  await expect(page.locator("dd")).toHaveCount((leave ? 5 : 7) + Number(discount));
+  await expect(page.getByText("+18 XP",{exact:true})).toBeVisible();
+  await expect(page.locator("dd").first()).toHaveText("After retry");
+  await expect(page.locator("dd").nth(2)).toHaveText("Correct");
+  await expect(page.locator("main")).toContainText(leave ? "No purchase" : "Purchase complete!");
+});
+
+test("new bargaining rounds earn XP once each, even when declining",async ({page}) => {
+  await openReview(page);
+  await page.goto(origin+"/conversations");
+  await button(page,"Bargaining").click();
+  await button(page,"Start conversation").click();
+  for (const daily of [20,40]) {
+    await button(page,"ขอดูผ้าพันคอค่ะ").click();
+    await askAndConfirm(page,true);
+    await bargain(page);
+    await button(page,"ยังไม่เอา ขอบคุณค่ะ").click();
+    await button(page,"View results").click();
+    await expect(page.getByText("+20 XP",{exact:true})).toBeVisible();
+    await expect(page.getByText("Daily goal: "+daily+"/30 XP")).toBeVisible();
+    await button(page,"Try another order").click();
+  }
+  await page.goto(origin + "/learn");
+  await expect(page.getByText("40/30 XP",{exact:true})).toBeVisible();
+  const data = await page.evaluate(() => JSON.parse(localStorage.getItem("thai-buddy-guest-v2")!).state);
+  expect(data).toMatchObject({xp:90,streak:1,todayXp:40});
+  expect(data.srs.stall_discount.skills.recall.box).toBe(1);
+});
+
+async function pauseConversation(page: Page) {
+  await openReview(page);
+  await page.goto(origin + "/conversations");
+  await button(page,"Start conversation").click();
+  await button(page,"I can’t listen right now").click();
+  await expect(button(page,"Resume audio")).toBeVisible();
+  await page.evaluate(() => sessionStorage.removeItem("spoken"));
+}
+
+const spokenText = (page: Page) => page.evaluate(() => sessionStorage.getItem("spoken"));
+
+test("conversation pause spans restart, reload, lessons, review and tones", async ({page}) => {
+  await pauseConversation(page);
+  await button(page,"‹ Conversations").click();
+  await button(page,"Challenge").click();
+  await button(page,"Start conversation").click();
+  await expect(button(page,"Resume audio")).toBeVisible();
+  await page.reload();
+  await button(page,"Start conversation").click();
+  await expect(button(page,"Resume audio")).toBeVisible();
+  await page.goto(origin + "/lesson/greetings-1");
+  await expect(button(page,"Resume audio")).toBeVisible();
+  await page.goto(origin + "/review");
+  await expect(button(page,"Resume audio")).toBeVisible();
+  await page.goto(origin + "/letters");
+  await button(page,"Train").click();
+  await expect(page.getByText("Tone practice needs audio.")).toBeVisible();
+  expect(await spokenText(page)).toBeNull();
+  await page.goto(origin + "/conversations");
+  await button(page,"Start conversation").click();
+  await button(page,"Resume audio").click();
+  await expect.poll(() => spokenText(page)).toContain("สวัสดี");
+  await page.goto(origin + "/review");
+  await expect(button(page,"Play audio")).toBeVisible();
+});
+
+test("the 15 minute timer waits for the next seller turn", async ({page}) => {
+  await page.clock.install();
+  await pauseConversation(page);
+  await page.clock.fastForward(14 * 60_000);
+  await button(page,"‹ Conversations").click();
+  await button(page,"Bargaining").click();
+  await button(page,"Start conversation").click();
+  await expect(button(page,"Resume audio")).toBeVisible();
+  await page.clock.fastForward(61_000);
+  await expect(page.getByText("Reading mode")).toBeVisible();
+  expect(await spokenText(page)).toBeNull();
+  await button(page,"ขอดูผ้าพันคอค่ะ").click();
+  await expect.poll(() => spokenText(page)).toMatch(/^ได้(ค่ะ|ครับ)$/);
+});
+
+for (const route of ["/lesson/greetings-1","/letters"]) {
+  test("expiry alone cannot start audio on "+route,async ({page}) => {
+    await page.clock.install();
+    await pauseConversation(page);
+    await page.goto(origin+route);
+    if (route === "/letters") await button(page,"Train").click();
+    await expect(button(page,"Resume audio")).toBeVisible();
+    await page.clock.fastForward(15*60_000+100);
+    await expect(button(page,"Resume audio")).toHaveCount(0);
+    expect(await spokenText(page)).toBeNull();
+  });
+}

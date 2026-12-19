@@ -13,6 +13,8 @@ import MatchPairs from "./MatchPairs";
 import BuildSentence from "./BuildSentence";
 import { BUILDERS, type Builder } from "@/data/builders";
 import { renderSentence } from "@/data/sentences";
+import { SHORT_TWENTIES } from "@/data/market";
+import SpokenExamples from "./SpokenExamples";
 import { SyncStatus } from "./ProgressBoundary";
 
 type Phase = "teach" | "quiz";
@@ -37,7 +39,7 @@ export default function LessonRunner({
   const [sessionId] = useState(() => crypto.randomUUID());
   const gender = state.gender;
 
-  const { muted, mute } = useAudioMode();
+  const { muted, mute, manualResume } = useAudioMode();
   const reviewCards = reviewAt === undefined ? undefined : state.srs;
 
   const [phase, setPhase] = useState<Phase>(teach ? "teach" : "quiz");
@@ -67,11 +69,11 @@ export default function LessonRunner({
   const listening = phase === "quiz" && !done && !checked && !builder && skillOf(ex.kind) === "listening";
 
   useEffect(() => {
-    if (muted) return;
+    // speakThai checks the shared deadline. Expiry alone is not a new prompt.
     if (teachingText) speakThai(teachingText);
-    else if (listening) speakThai(displayThai(ex.word, gender).thai, () => setAudioError(true));
+    else if (listening) speakThai(ex.priceAudio ?? displayThai(ex.word, gender).thai, () => setAudioError(true));
     return stopSpeech;
-  }, [teachingText, ex, gender, muted, listening]);
+  }, [teachingText, ex, gender, manualResume, listening]);
 
   function readInstead(pause: boolean) {
     stopSpeech();
@@ -96,12 +98,13 @@ export default function LessonRunner({
             onClick={() => speakThai(d.thai)}
             className="flex max-w-full flex-col items-center gap-3 rounded-3xl border-2 border-line px-5 py-6 sm:px-10 sm:py-8 active:scale-95"
           >
-            <span className={w.category === "Numbers" ? "text-3xl font-bold sm:text-5xl" : "text-7xl"}>{w.emoji}</span>
-            <span className="font-thai text-4xl font-bold leading-relaxed">{d.thai}</span>
+            <span className={w.category === "Numbers" || w.category === "Prices" ? "text-3xl font-bold sm:text-5xl" : "text-7xl"}>{w.emoji}</span>
+            <span lang="th" className="font-thai max-w-full text-3xl font-bold leading-relaxed [overflow-wrap:anywhere] sm:text-4xl">{d.thai}</span>
             <span className="text-base text-muted">{d.roman} {!muted && "🔊"}</span>
             <span className="text-xl font-extrabold">{w.en}</span>
           </button>
           {w.usage && <p className="max-w-sm pb-4 text-center text-sm leading-relaxed text-muted">{w.usage}</p>}
+          <SpokenExamples key={w.id} word={w} gender={gender} />
         </div>
         <Footer>
           <span className="text-sm text-muted">{muted ? "Reading mode" : "Tap the card to hear it"}</span>
@@ -233,7 +236,7 @@ export default function LessonRunner({
         {ex.practiceOnly && <p className="text-center text-sm text-muted">Extra reading · No XP · Audio still due</p>}
         <Prompt ex={ex} gender={gender} onReplay={() => {
           setAudioError(false);
-          speakThai(displayThai(ex.word, gender).thai, () => setAudioError(true));
+          speakThai(ex.priceAudio ?? displayThai(ex.word, gender).thai, () => setAudioError(true));
         }} />
         {listening && !muted && (
           <div className="mb-4 flex flex-col items-center gap-2 text-center text-sm">
@@ -253,7 +256,13 @@ export default function LessonRunner({
         {checked && ex.sentence ? <SentenceAnswer ex={ex} gender={gender} /> :
           <Options ex={ex} gender={gender} selected={selected} checked={checked} onSelect={setSelected} />}
         <Footer tone={checked && !unknown ? (isCorrect ? "good" : "bad") : "neutral"}>
-          {checked && ex.sentence ? (
+          {checked && ex.priceAudio ? (
+            <div role="status" className="min-w-0 text-sm">
+              <p className="font-bold">฿{ex.word.emoji} · <span className="font-thai text-lg leading-relaxed" lang="th">{ex.word.thai}บาท</span></p>
+              <p>{ex.word.roman} bàat</p>
+              {SHORT_TWENTIES[ex.word.id] && <p>Fast: {SHORT_TWENTIES[ex.word.id].roman} bàat</p>}
+            </div>
+          ) : checked && ex.sentence ? (
             <span className="font-bold">{isCorrect ? "Correct!" : unknown ? "For review" : "Try again later"}</span>
           ) : unknown ? (
             <div role="status" className="min-w-0 text-sm [overflow-wrap:anywhere]">
@@ -330,6 +339,12 @@ function Prompt({ ex, gender, onReplay }: { ex: Exercise; gender: Gender; onRepl
     );
   }
   if (ex.kind === "pickEnglish") {
+    if (ex.priceAudio) return (
+      <PromptShell title="How much is it?">
+        <span lang="th" className="font-thai text-center text-3xl font-bold leading-relaxed">{d.thai}บาท</span>
+        {SHORT_TWENTIES[ex.word.id] && <span>Fast speech: {SHORT_TWENTIES[ex.word.id].roman} bàat</span>}
+      </PromptShell>
+    );
     return (
       <PromptShell title="What does this mean?">
         <span lang="th" className="font-thai text-center text-4xl font-bold leading-relaxed">{d.thai}</span>
@@ -340,14 +355,14 @@ function Prompt({ ex, gender, onReplay }: { ex: Exercise; gender: Gender; onRepl
     return (
       <PromptShell title="Choose the Thai word">
         <div className="flex flex-col items-center gap-2">
-          {ex.word.category !== "Numbers" && <span className="text-7xl">{ex.word.emoji}</span>}
+          {ex.word.category !== "Numbers" && ex.word.category !== "Prices" && <span className="text-7xl">{ex.word.emoji}</span>}
           <span className="text-3xl font-extrabold capitalize">{ex.word.en}</span>
         </div>
       </PromptShell>
     );
   }
   return (
-    <PromptShell title={ex.kind === "listenEnglish" ? "What does the audio mean?" : "What did you hear?"}>
+    <PromptShell title={ex.priceAudio ? "What price did you hear?" : ex.kind === "listenEnglish" ? "What does the audio mean?" : "What did you hear?"}>
       <button
         onClick={onReplay}
         className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-brand bg-brand-soft text-5xl active:scale-95"
@@ -402,7 +417,7 @@ function Options({
                 <span className="max-w-full text-sm font-bold capitalize text-muted [overflow-wrap:anywhere]">{opt.en}</span>
               </>
             )}
-            {(ex.kind === "pickEnglish" || ex.kind === "listenEnglish") && <span className="capitalize">{opt.en}</span>}
+            {(ex.kind === "pickEnglish" || ex.kind === "listenEnglish") && <span className="capitalize">{ex.priceAudio ? "฿" + opt.emoji : opt.en}</span>}
             {ex.sentence && <span lang="th" className="font-thai text-2xl">{opt.thai}</span>}
             {(ex.kind === "pickThai" || ex.kind === "listen") && (
               <span className="font-thai text-2xl">{displayThai(opt, gender).thai}</span>

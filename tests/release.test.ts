@@ -24,7 +24,7 @@ test("60/80 boundaries: points do not imply completion, and replays cannot revok
   }
 });
 
-test("all 40 lessons: a solved sentence alone never clears a lesson", () => {
+test("all lessons: a solved sentence alone never clears a lesson", () => {
   let state = initialProgress();
   for (const lesson of ALL_LESSONS) {
     const queue = sessionExercises(lesson.wordIds.map(id => WORD_BY_ID[id]),{});
@@ -39,7 +39,7 @@ test("all 40 lessons: a solved sentence alone never clears a lesson", () => {
     assert.ok(state.srs[lesson.wordIds[0]]);
   }
   assert.equal(state.level,1);
-  assert.equal(state.xp,80);
+  assert.equal(state.xp,2 * ALL_LESSONS.length);
   assert.deepEqual(state.completedLessons,[]);
 });
 

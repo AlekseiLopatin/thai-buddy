@@ -35,7 +35,7 @@ const go = part("ไป", "bpai", "go", "Verb");
 const very = part("มาก", "mâak", "very", "Modifier");
 const today = word("today", "Time");
 const tomorrow = word("tomorrow", "Time");
-const we = word("we", "Subject");
+const we = word("we", "Subject", "we");
 const thisOne = part("อันนี้", "an-níi", "this one", "Topic");
 const have = part("มี", "mii", "have", "Verb");
 const question = part("ไหม", "mǎi", "yes/no question", "Question");
@@ -65,7 +65,15 @@ export const BUILDERS = [
   task("numbers-4", "At the bank", "One hundred thousand baht.", [part("หนึ่งแสน","nùeng sǎaen","one hundred thousand","Amount"),word("baht","Currency")], "หนึ่งแสน is one unit of a hundred thousand."),
   task("colors-1", "Choosing a shirt", "I'd like the green one.", [want,part("สีเขียว","sǐi khǐaw","green","Colour")], "สี goes before a colour name."),
   task("colors-2", "Choosing a bag", "I'd like the white one.", [want,part("สีขาว","sǐi khǎao","white","Colour")], "เอา introduces your choice."),
-  task("pronouns-1", "Making plans", "We're going home.", [we,part("กลับบ้าน","glàp bâan","go home","Action")], "The subject comes before the action."),
+  task("pronouns-1", "Speaking for your group", "We're going home.", [we,part("กลับบ้าน","glàp bâan","go home","Action")], "Here เรา means we. With a friend, the same words could mean I'm going home."),
+  task("prices-1", "At the stall", "Thirteen baht.", [word("n13","Amount"),word("baht","Currency")],"สิบ comes first in the teens."),
+  task("prices-2", "At the stall", "Nineteen baht.", [word("n19","Amount"),word("baht","Currency")],"สิบเก้า is 19, not 90."),
+  task("prices-3", "At the stall", "Twenty-one baht.", [word("n21","Amount"),word("baht","Currency")],"Even if you hear yîip-èt, the standard spelling is ยี่สิบเอ็ด."),
+  task("prices-4", "At the stall", "Eighty baht.", [word("n80","Amount"),word("baht","Currency")],"แปดสิบ is eight tens."),
+  task("prices-5", "At the stall", "One hundred and fifty baht.", [word("n150","Amount"),word("baht","Currency")],"Say the hundreds before the tens."),
+  task("shopping-1", "At a vegetable stall", "Half a kilo of tomatoes, please.", [want,word("tomato"),word("half_kilo","Weight")],"For produce sold by weight, put the weight after the item."),
+  task("shopping-2", "At checkout", "Can I pay in cash?", [word("pay","Verb"),word("cash"),part("ได้ไหม","dâi mǎi","can I?","Question")],"Put ได้ไหม after the action to ask if it is possible.",{question:true}),
+  task("shopping-3", "At checkout", "How much is it altogether?", [word("total","Total"),part("กี่","gìi","how many","Question"),word("baht","Currency")],"กี่บาท asks how many baht. ทั้งหมด introduces the total.",{question:true}),
 
   task("food-1", "At a café", "One bottle of water, please.", [request,word("water"),part("หนึ่งขวด","nùeng khùat","one bottle","Quantity")],countTip),
   task("food-2", "At a café", "I'd like iced tea.", [want,word("tea"),part("เย็น","yen","cold","Modifier")], "เย็น after a drink means cold, not evening."),
@@ -100,6 +108,14 @@ export const BUILDERS = [
   task("concepts-1", "Talking about work", "Today we're working at home.", [today,we,part("ทำ","tham","do","Verb"),word("work"),at,word("house","Place","home")],"ทำงาน means to work. ที่ introduces the location.",{alternatives:[[1,2,3,4,5,0],[1,0,2,3,4,5]],extras:[word("school"),tomorrow]}),
   task("concepts-2", "Talking about reading", "I like reading Thai books at home.", [like,part("อ่าน","àan","read","Verb"),word("book"),part("ภาษาไทย","phaa-sǎa thai","Thai language","Description"),at,word("house","Place","home")],"The language follows the book. Keep ที่บ้าน together.",{alternatives:[[4,5,0,1,2,3]],extras:[word("phone"),word("market")]}),
 ];
+
+export const REVIEW_BUILDERS: Builder[] = [...BUILDERS, ...["mango","orange","apple"].flatMap(item =>
+  [1,2,3,4,5].map(n => ({
+    id: "build:order-" + item + "-" + n, lessonId: "__conversation__", level: 3 as const,
+    scene: "At the fruit stall", tip: countTip,
+    english: "I'd like " + n + " " + item + (n === 1 ? "" : item === "mango" ? "es" : "s") + ".",
+    blocks: [want, word(item), word("n" + n, "Number"), fruit],
+  })))];
 
 export function blocksFor(task: Builder, gender: Gender): Block[] {
   const ending = politeParticle(gender, task.question ? "question" : "statement");
