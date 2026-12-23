@@ -1,0 +1,130 @@
+{
+  "เก้า": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "8d4b4ceadd8201e6ae9651734388be38275cff655cc805ca8f7c2b7ac917b857",
+    "sourceSha256": "52ad1d232e77ccfa182d972e9df4987df096b33297bc639c2ab814fbc47cd721"
+  },
+  "ร้อย": {
+    "voice": "th-TH-Chirp3-HD-Zephyr",
+    "sha256": "61dc6659aea984268517db094663fcca03583591b3242fd57590d8ec8c93c461",
+    "sourceSha256": "6b8da1d34254b93b0e28b3fde3aaafa21e52882a9ac1762cbab3d74d78e2fb9f"
+  },
+  "ไข่": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "29ce4424feb78dfa4e6968a34702e04bd197beeeba04895615a1f2fbdb64bf67",
+    "sourceSha256": "4eaa4b066fe5932a9c9126dabad7b5cfbb7c17853938f4ead73ab491ebc501c8"
+  },
+  "มะม่วง": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "d934e5b4808395185376fd27f172014de0a4d12be827c84e98d2a8b16a169017",
+    "sourceSha256": "5445e72281b42f55ce7dc2c704d47b3ef1fe499f0316cbb172911bbe48eac6f3"
+  },
+  "แตงโม": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "422d7a0aad512a3d05f155f402072330f4b3bb48564674197d05e68766ea382a",
+    "sourceSha256": "002c1d0017e551c5c4550ff3e63c4a9ae4ee7b7e46a5ef4d1af6125e8d9ff4c4"
+  },
+  "แครอท": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "43c7333e7b53e9b1767918c70462fea6e39d03ad4fef73189ce6ba7c86669d9e",
+    "sourceSha256": "13cf58fbce05c1fd54d09f9d43da64c47ef93f6284d0841722b0ba41e51414ff"
+  },
+  "นก": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "bbc143a17498f9f67dca63e305d89ed91bd0a4bffc4b12712bb5e7a8ec8de89d",
+    "sourceSha256": "28bc4377dbd135171d9eddeff29d23bb99953f5643d7da02943de3f43d4c495c"
+  },
+  "เท่าไหร่คะ": {
+    "voice": "th-TH-Chirp3-HD-Zephyr",
+    "sha256": "53cca296052b300365f19ed3a6e49db4b4394a2d3cf0091b9e5c6fb00283495c",
+    "sourceSha256": "96024bf8656cd917f4a692f5e43fb00e4838b7b2ee317788c9c687d0e2dab04f"
+  },
+  "สแกน": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "619ec8c196af1d83b5a1657011c3e83bc1905444bc42421750ecc8379644a46d",
+    "sourceSha256": "0e2290b74e198e258119892f155cf3a968ac99c09a3641778d02b31b9ca58b0a"
+  },
+  "กิน": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "1323eb180fa348d16fa53743aeac8f4cd321e09203da3a0d3397c60da3dc7da6",
+    "sourceSha256": "7bf2bfacb273b0fda64485115f634b08d57fb3e16d19992617a7122f39977369"
+  },
+  "หัวใจ": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "f1d07547585b550f1cffe0848f810912aa41c57eaadd1d9cbf982164f66fcf20",
+    "sourceSha256": "f2ce21df89f22b34bcd039e895790aff4f38859a4627f22250b690ceba76c3a5"
+  },
+  "ใกล้": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "5da4c9d364ed62d2f6b469a589947e66add41d9e2bf4f5dbb2e1e2e81734e351",
+    "sourceSha256": "9740e0471bd6701e949760f5d26970fa55f7286e651bbfe5c885084a1237a069"
+  },
+  "ตัว": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "80ae4bc349bb4ea09079afdf0101db6ee7e6f86f0bd5ee106a7faef80d2fa602",
+    "sourceSha256": "2811a5638a8146c73e41e286f1795a662485737136a6284fd22d7b46c7869d6c"
+  },
+  "ลดให้เหลือ": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "8a3e9782f277dcb909c3a6318d1bd488ef7a12458d50366fcb92473dd742f737",
+    "sourceSha256": "99731431669ac23e9587062ea93750670a00204937cecb817187ff762d61ab21"
+  },
+  "ม้า": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "677880059c9c70376f758c91f3fd96b029b4db3ec89e6343cca7fdf635113888",
+    "sourceSha256": "0e25ba0292b6511865f14eb873459f71cf543841cc45fa2e816dce5d60c81f71"
+  },
+  "ยักษ์": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "96ccdada7206ddeaee6e24086152d0d9eba2b88c40da1f8b7d9cf366775cd09d",
+    "sourceSha256": "1a81d2ca53fbe946763df38d97a467742afd05564b7b002f72dfcb3a268be0c9"
+  },
+  "เฌอ": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "5ffdabb6a5e982b46bd012674422cbd72a38c263d3e6ba368edbdf182ad891e0",
+    "sourceSha256": "959059cab4f79bb6f2431dfc012ffad7779c7b2de451ddc9658b3e1787e14f04"
+  },
+  "ดุ": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "70dd8d569a8900bd13997cc8a3c1ea1ee4d469872f622197470acfb8d619b8a5",
+    "sourceSha256": "e73317cede6a1fc8951ee376d0694d476b29f6b579941f0c4c9ed753bf698ab7"
+  },
+  "พอ": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "f00d4cd494388022b6cc8f78c590657a405c4e7e140e1addb6ade48e14af5907",
+    "sourceSha256": "33494e4b7833a106a7dfc8d1df8cb6c18e8f0c093dd4bc13b3126fb45cc288f3"
+  },
+  "สิบสามบาท": {
+    "voice": "th-TH-Neural2-C",
+    "sha256": "207cb0be4fadef8d1234ca3e14e5a5cfd2ab6d53112b15634d5a75e3945bd78d"
+  },
+  "ยี่สิบสามบาท": {
+    "voice": "th-TH-Chirp3-HD-Zephyr",
+    "sha256": "2b9cb36d6ec76c445ee1c173e363ec328d43eada980222a6ade0ae9da30c767b",
+    "sourceSha256": "8b54c13c7865e3377e421afb4f82b23a7c6382d09c3486ec3f0fb177c9a837f1"
+  },
+  "เราไปตลาดค่ะ": {
+    "voice": "th-TH-Neural2-C",
+    "sha256": "4537a6ff3b81c69c2e5f4130dcc5b809e59d607ab9e4dc9bdb0db64fb47925ea"
+  },
+  "เอาน้ำ": {
+    "voice": "th-TH-Chirp3-HD-Zephyr",
+    "sha256": "d3817f79d530c655be8ef4f1f9790d67321e1b9f6fb090df1ce203553a2f1347",
+    "sourceSha256": "963c2106ac842e1f034a6c6b9b53c70c9aa37fc6a137fa48ef2cca40282f8a73"
+  },
+  "สองขวด": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "95a10e95d9a3de904aa09bcc37ab8accc748fdd98066f71d21643b207290c8e3",
+    "sourceSha256": "58680fd1a35f66aa744a44e15fdd503a7b77badd513b7b7e9fe12de04978e7d3"
+  },
+  "กี่": {
+    "voice": "th-TH-Chirp3-HD-Charon",
+    "sha256": "96ac74129c479b7edef5c90499cf3477f32b42e5653d31b43ca173551d65e8a7",
+    "sourceSha256": "e3ea5dc176a29c4ca7f91e6b9d030a6adacf94b97af4fabbd12eeb0545b52283"
+  },
+  "เอามะม่วงหนึ่งลูกค่ะ": {
+    "voice": "th-TH-Chirp3-HD-Zephyr",
+    "sha256": "ef777b8fd9f38bc975d741deb331464b3f2e11fe15d6e88d4679ea3095e5f812",
+    "sourceSha256": "5457d44add258c7cd875ae50fc865e7d90a862c9332d80647ccaa6e188bd2124"
+  }
+}

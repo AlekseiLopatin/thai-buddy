@@ -5,6 +5,7 @@ import { TONES } from "@/data/alphabet";
 import type { QuizQuestion } from "@/lib/letter-quiz";
 import { useProgress } from "@/lib/progress";
 import { speakThai, stopSpeech } from "@/lib/speech";
+import { AudioSpeed } from "@/components/AudioSpeed";
 import { MuteNotice, useAudioMode } from "./AudioMode";
 
 const primary = "btn-3d rounded-xl border-brand-dark bg-brand px-6 py-3 font-bold text-on-accent";
@@ -111,6 +112,7 @@ export default function Quiz({ title, lessonId, questions, onExit, onFinish }: {
           <div className="flex flex-col items-center gap-2">
             {!muted && <button className="rounded-full border-2 border-brand px-6 py-3 font-bold"
               onClick={replay}>{failed ? "Try audio again" : "Play audio"}</button>}
+            {!muted && <AudioSpeed />}
             {blocked && !checked && <p role="alert">{muted ? "Tone practice needs audio." : "Thai audio is unavailable."}</p>}
             {!checked && (tones ?
               <button className="py-2 underline" onClick={() => {

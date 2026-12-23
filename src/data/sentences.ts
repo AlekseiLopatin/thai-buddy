@@ -65,7 +65,7 @@ export const SENTENCES: Sentence[] = [
   line("ph_discount", "ph_again ph_howmuch ph_toilet", "Bargaining", "Can you give a discount on this one?", "อันนี้_", "an-níi _", "ลด means reduce. ได้ไหม asks if it is possible.", "question"),
   line("tired", "happy sad hungry", "After work", "I'm very tired today.", "วันนี้_มาก", "wan-níi _ mâak", "วันนี้ sets the time for the sentence."),
   line("drink", "walk sleep run", "Taking a break", "I'd like to drink water.", "อยาก_น้ำ", "yàak _ náam", "อยาก comes before the action you want to do."),
-  line("language", "time work country", "Meeting someone", "I speak a little Thai.", "พูด_ไทยได้นิดหน่อย", "phûut _ thai dâi nít-nàwy", "ภาษาไทย is the Thai language."),
+  line("language", "time work country", "Meeting someone", "I speak a little Thai.", "พูด_ไทยได้นิดหน่อย", "phûut _ thai dâai nít-nàwy", "ภาษาไทย is the Thai language."),
   line("phone", "book time work", "Lost property", "I lost my phone.", "ทำ_หาย", "tham _ hǎai", "ทำ ... หาย means to lose something."),
 ];
 

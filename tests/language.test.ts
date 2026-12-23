@@ -4,6 +4,38 @@ import { CONSONANTS, TONES, VOWELS } from "../src/data/alphabet";
 import { ALL_LESSONS, LESSON_BY_ID } from "../src/data/curriculum";
 import { WORDS, WORD_BY_ID } from "../src/data/words";
 import { displayThai } from "../src/lib/polite";
+import { SENTENCES, renderSentence } from "../src/data/sentences";
+import { REVIEW_BUILDERS, blocksFor } from "../src/data/builders";
+import { createScenario } from "../src/lib/marketScenario";
+
+test("standard vowel spellings carry through to phrases, tiles and market branches", () => {
+  const spellings = [
+    [/เหลือ(?!ง)/, "lǔea"], [/เหลือง/, "lǔeang"], [/หรือ/, "rǔue"],
+    [/แบบ/, "bàaep"], [/ได้/, "dâai"], [/หน่อย/, "nàwy"], [/แล้ว/, "láaew"],
+  ] as const;
+  for (const gender of ["male", "female"] as const) {
+    const lines = [
+      ...Object.values(WORD_BY_ID).map(w => displayThai(w, gender)),
+      ...SENTENCES.map(s => renderSentence(s, gender)),
+      ...REVIEW_BUILDERS.flatMap(task => [...blocksFor(task, gender), ...(task.extras ?? [])]),
+    ];
+    for (const [mode, event] of [
+      ["Challenge", "stock"], ["Challenge", "quantity"], ["Challenge", "extra"], ["Bargaining", "stock"],
+    ] as const) {
+      const game = createScenario(gender, mode, undefined, {event, cashOnly:false, discount:true});
+      for (const step of game.path([]).steps) {
+        lines.push(step.seller, ...step.answers.map(a => a.line));
+      }
+    }
+    for (const [pattern, expected] of spellings) {
+      const matches = lines.filter(line => pattern.test(line.thai));
+      assert.ok(matches.length, String(pattern));
+      for (const {thai, roman} of matches) {
+        assert.ok(roman.split(/[- ]/).includes(expected), thai + ": " + roman);
+      }
+    }
+  }
+});
 
 test("all vocabulary is reachable and display forms are unambiguous", () => {
   const ids = ALL_LESSONS.flatMap(lesson => lesson.wordIds);

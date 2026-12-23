@@ -102,11 +102,11 @@ export function createScenario(user: Gender, mode: Mode, prior?: Mission, plan: 
       offer("one",buyer("เอาลูกเดียว","ao lûuk diao","Just one."),item,1);
       offer("two",buyer("เอาสองลูก","ao sǎawng lûuk","Two, please."),item,2);
       event = {skill:"Changing quantity", target:"stall_left",prompt:"Revise your order",answers:options,
-        seller:seller("เหลือแค่สองลูก รับกี่ลูก","lǔue khâae sǎawng lûuk · ráp gìi lûuk","Only two left. How many would you like?",true),
+        seller:seller("เหลือแค่สองลูก รับกี่ลูก","lǔea khâae sǎawng lûuk · ráp gìi lûuk","Only two left. How many would you like?",true),
         tip:"เหลือ means left. Ask for one (ลูกเดียว) or two (สองลูก)."};
     } else {
       offer("more",buyer("เอาเพิ่มอีกลูก","ao phôoem ìik lûuk","One more, please."),item,quantity+1);
-      offer("enough",buyer("พอแล้ว","phaaw láaeo","That's enough."),item,quantity);
+      offer("enough",buyer("พอแล้ว","phaaw láaew","That's enough."),item,quantity);
       event = {skill:"Anything else?", target:"seller_more",prompt:"Reply to the seller",answers:options,
         seller:phrase("seller_more",vendor),tip:"เพิ่ม means more. พอแล้ว means that's enough."};
     }
@@ -147,7 +147,7 @@ export function createScenario(user: Gender, mode: Mode, prior?: Mission, plan: 
       if (plan.discount) {
         const confirm = buyer(deal.thai+"บาทใช่ไหม",deal.roman+" bàat châi mǎi","฿"+reduced+", right?",true);
         steps.push({skill:"Discounted price", target:"n"+reduced, price:true, prompt:"Confirm the new price",
-          seller:seller("ลดให้เหลือ"+deal.thai+"บาท","lót hâi lǔue "+deal.roman+" bàat","I can do ฿"+reduced+"."),
+          seller:seller("ลดให้เหลือ"+deal.thai+"บาท","lót hâi lǔea "+deal.roman+" bàat","I can do ฿"+reduced+"."),
           tip:"The amount after เหลือ is the new total, not the discount.",
           answers:dealOptions.map(n => ({line:confirm,label:"฿"+n,wrong:n!==reduced}))});
       }

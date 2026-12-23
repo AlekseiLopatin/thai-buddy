@@ -5,6 +5,7 @@ import { marketMission, variants } from "../src/lib/conversation";
 import { WORDS, WORD_BY_ID } from "../src/data/words";
 import { displayThai } from "../src/lib/polite";
 import { PRACTICE_TONES as TONES } from "../src/lib/letter-quiz";
+import recordings from "../src/lib/recordings.json";
 
 // Run against a local guest-only build. Never send browser traffic to a live service.
 const origin = "http://127.0.0.1:" + Number(process.env.PLAYWRIGHT_PORT || 3138);
@@ -13,10 +14,12 @@ test.use({
   viewport: { width: 360, height: 780 },
 });
 
-async function openReview(page: Page, speech = true) {
+async function openReview(page: Page, speech = true, recordings = false) {
   await page.route("**/*", route => new URL(route.request().url()).origin === origin
     ? route.continue() : route.abort());
-  await page.addInitScript(enabled => {
+  await page.addInitScript(({enabled, recordings}) => {
+    // Legacy cases exercise synthesis and missing voices independently of the MP3 catalog.
+    if (!recordings) Object.defineProperty(window, "Audio", { value: undefined });
     const due = { box: 1, due: 1, skills: { listening: { box: 1, due: 1 } } };
     if (!localStorage.getItem("thai-buddy-guest-v2")) {
       localStorage.setItem("thai-buddy-guest-v2", JSON.stringify({
@@ -35,11 +38,179 @@ async function openReview(page: Page, speech = true) {
         u.dispatchEvent(new Event("start"));
       },
     } });
-  }, speech);
+  }, {enabled:speech, recordings});
   await page.goto(origin + "/review");
 }
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+async function trackPlayback(page: Page) {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      this.addEventListener("playing", () => {
+        sessionStorage.setItem("playing", new URL(this.src).pathname);
+        sessionStorage.setItem("mp3Rate", String(this.playbackRate));
+      }, {once:true});
+      return play.call(this);
+    };
+  });
+}
+
+test("Pronunciation Guide plays the displayed vowel examples", async ({page}) => {
+  await trackPlayback(page);
+  await openReview(page, false, true);
+  await page.goto(origin + "/letters");
+  await page.getByText("Pronunciation Guide", {exact:true}).click();
+  for (const [label, thai] of [
+    ["ua: hǔa", "หัว"], ["uea: lót hâi lǔea", "ลดให้เหลือ"], ["uue: muue", "มือ"],
+  ] as const) {
+    const example = button(page, "Play " + label);
+    await expect(example).toContainText(thai);
+    await example.click();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("playing"))).toBe(recordings[thai]);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+for (const exit of ["learn", "tones"]) {
+  test("Letters releases reference audio on transition to " + exit, async ({page}) => {
+    // Keep clips pending so a short recording cannot finish before navigation.
+    await page.addInitScript(() => {
+      const active = new Set<HTMLMediaElement>();
+      const update = () => {
+        document.body.dataset.activeClips = [...active].map(a => new URL(a.src).pathname).join(",");
+      };
+      HTMLMediaElement.prototype.play = async function () {
+        active.add(this);
+        update();
+      };
+      HTMLMediaElement.prototype.pause = function () {
+        active.delete(this);
+        update();
+      };
+    });
+    await openReview(page, false, true);
+    await page.goto(origin + "/letters");
+    await page.getByText("Pronunciation Guide", {exact:true}).click();
+    await button(page, "Play uea: lót hâi lǔea").click();
+    const body = page.locator("body");
+    await expect(body).toHaveAttribute("data-active-clips", recordings["ลดให้เหลือ"]);
+    if (exit === "learn") {
+      await page.locator('a[href="/learn"]').first().click();
+      await expect(page).toHaveURL(origin + "/learn");
+      await expect(body).toHaveAttribute("data-active-clips", "");
+    } else {
+      await button(page, "Practice tones").click();
+      await expect(page.getByText("Which tone is this?")).toBeVisible();
+      const paths = new Set(TONES.map(t => recordings[t.exampleThai as keyof typeof recordings]));
+      await expect.poll(async () => paths.has(await body.getAttribute("data-active-clips") ?? "")).toBe(true);
+    }
+  });
+}
+
+for (const resume of ["manual", "timer"]) {
+  test("Letters keeps examples visible while muted and restores playback: " + resume, async ({page}) => {
+    await page.clock.install();
+    await openReview(page);
+    await page.evaluate(() => sessionStorage.setItem("thai-buddy-muted-until", String(Date.now() + 900000)));
+    await page.goto(origin + "/letters");
+    await page.getByText("Pronunciation Guide", {exact:true}).click();
+    const example = button(page, "Play ua: hǔa");
+    await expect(example).toBeVisible();
+    await expect(example).toContainText("หัว");
+    const muted = page.locator("main button:disabled");
+    // 44 consonants, 21 vowels, 5 tone cards, 5 guide tones and 3 vowel contrasts.
+    await expect(muted).toHaveCount(78);
+    await expect(button(page, "Practice tones")).toBeEnabled();
+    if (resume === "manual") await button(page, "Resume audio").click();
+    else await page.clock.fastForward(900100);
+    await expect(muted).toHaveCount(0);
+    await example.click();
+    expect(await page.evaluate(() => sessionStorage.getItem("spoken"))).toBe("หัว");
+  });
+}
+
+test("MP3 playback without Thai voices, speed persistence and price variants", async ({page}) => {
+  await trackPlayback(page);
+  await openReview(page, false, true);
+  await button(page, "0.75×").click();
+  await button(page, "Play audio").click();
+  const playing = () => page.evaluate(() => sessionStorage.getItem("playing"));
+  await expect.poll(async () => [recordings["สวัสดีค่ะ"], recordings["ขอบคุณค่ะ"]]
+    .includes(await playing() ?? "")).toBe(true);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("mp3Rate"))).toBe("0.75");
+  await page.goto(origin + "/lesson/prices-3");
+  await page.getByRole("button",{name:/Full price/}).click();
+  await expect.poll(playing).toBe(recordings["ยี่สิบเอ็ดบาท"]);
+  await page.getByRole("button",{name:/Fast speech/}).click();
+  await expect.poll(playing).toBe(recordings["ยีบเอ็ดบาท"]);
+  expect(await page.evaluate(() => sessionStorage.getItem("mp3Rate"))).toBe("0.75");
+});
+
+test("conversation speed is shared with review without system voices", async ({page}) => {
+  await openReview(page, false, true);
+  await button(page, "0.75×").click();
+  await page.goto(origin + "/conversations");
+  await button(page,"Start conversation").click();
+  await expect(button(page, "0.75×")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "1×").click();
+  await page.goto(origin + "/review");
+  await expect(button(page, "1×")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("rapid replay stops previous audio and loads only requested clips", async ({page}) => {
+  const fetched = new Set<string>();
+  page.on("request", req => {
+    const path = new URL(req.url()).pathname;
+    if (path.startsWith("/audio/")) fetched.add(path);
+  });
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    const started = new Set<HTMLMediaElement>();
+    HTMLMediaElement.prototype.play = function () {
+      if ([...started].some(audio => !audio.paused)) sessionStorage.setItem("overlap", "true");
+      started.add(this);
+      return play.call(this);
+    };
+  });
+  await openReview(page, false, true);
+  await page.goto(origin + "/lesson/prices-3");
+  await expect(page.getByText("Real Thai · 21")).toBeVisible();
+  await page.getByRole("button", {name:/Full price/}).click();
+  await page.getByRole("button", {name:/Fast speech/}).click();
+  await expect.poll(() => fetched.has(recordings["ยีบเอ็ดบาท"])).toBe(true);
+  expect(fetched.size).toBeLessThanOrEqual(4);
+  expect(await page.evaluate(() => sessionStorage.getItem("overlap"))).toBeNull();
+});
+
+test("missing MP3 falls back to speech at the selected speed", async ({page}) => {
+  await openReview(page, true, true);
+  await page.route(origin + "/audio/**", route => route.fulfill({status:404}));
+  await button(page, "0.75×").click();
+  await button(page, "Play audio").click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("rate"))).toBe("0.75");
+});
+
+test("blocked autoplay keeps the manual MP3 replay button usable", async ({page}) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    // Playwright evaluations may themselves activate the page before playback.
+    let clicked = false;
+    document.addEventListener("click", () => { clicked = true; }, {capture:true, once:true});
+    HTMLMediaElement.prototype.play = function () {
+      if (!clicked) {
+        sessionStorage.setItem("blocked", "yes");
+        return Promise.reject(new DOMException("Blocked", "NotAllowedError"));
+      }
+      return play.call(this).then(() => sessionStorage.setItem("manual", "playing"));
+    };
+  });
+  await openReview(page, false, true);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("blocked"))).toBe("yes");
+  await button(page, "Play audio").click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("manual"))).toBe("playing");
+});
 
 test("full and fast 21 share one spelling and one listening card", async ({page}) => {
   await openReview(page);
@@ -532,7 +703,7 @@ for (const mode of ["audio", "muted", "missing voice"]) {
     const log = page.getByRole("log");
     if (mode === "audio") {
       await expect(log).not.toContainText("บาท");
-      expect(await page.evaluate(() => Number(sessionStorage.getItem("rate")))).toBeCloseTo(0.6);
+      expect(await page.evaluate(() => Number(sessionStorage.getItem("rate")))).toBeCloseTo(0.75);
     }
     const text = mode === "audio" ? await page.evaluate(() => sessionStorage.getItem("spoken")) :
       await log.locator("p[lang=th]").last().innerText();

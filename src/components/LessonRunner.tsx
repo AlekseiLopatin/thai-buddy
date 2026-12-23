@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Exercise, lessonStats, pairRetries, replaceListening, retryLater, sessionExercises, skillOf } from "@/lib/exercises";
 import { schedules } from "@/lib/srs";
 import { speakThai, stopSpeech } from "@/lib/speech";
+import { AudioSpeed } from "@/components/AudioSpeed";
 import { MuteNotice, useAudioMode } from "./AudioMode";
 import { ReviewResult, useProgress } from "@/lib/progress";
 import { Gender, Word } from "@/lib/types";
@@ -370,6 +371,7 @@ function Prompt({ ex, gender, onReplay }: { ex: Exercise; gender: Gender; onRepl
       >
         🔊
       </button>
+      <AudioSpeed />
     </PromptShell>
   );
 }

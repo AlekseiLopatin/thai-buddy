@@ -36,15 +36,17 @@ Picture-based vocabulary · placement test · skill tree · spaced repetition ·
 - 🖼️ **Picture-based vocabulary** — every word pairs a clear icon with its English label (open-source glyphs, **not** AI-generated).
 - ✍️ **Clear, handwritten Thai** — set in *Mali* so the script feels natural but stays legible for learners.
 - 🙏 **Polite, natural Thai** — phrases use the gendered polite ending (**ค่ะ / ครับ**), and the content teaches what Thais actually say (e.g. *แล้วเจอกัน* for "bye", not the stiff textbook form).
-- ก **Alphabet & Tone Trainer** — study 44 consonants and 21 vowel forms, then match letters to sounds or identify them in spoken examples. Tone practice uses 10 audio-only prompts with feedback and a score for each tone. A Thai speech voice is required for tone practice.
+- ก **Alphabet & Tone Trainer** — study 44 consonants and 21 vowel forms, then match letters to sounds or identify them in spoken examples. Tone practice uses 10 audio-only prompts with feedback and a score for each tone. The Pronunciation Guide includes playable examples of tones and vowel contrasts.
 - **Listening comprehension** — match spoken Thai to English meanings or Thai spelling. Switching to reading never counts as a listening attempt.
 - **Build the sentence** — each of the 48 lessons ends with a scrambled phrase, a grammar tip and a breakdown of its parts. Beginners see pronunciation; level 2 offers an optional hint. Higher levels remove hints and add extra choices. Each construction has its own review schedule, separate from word knowledge.
-- **Prices and shopping** — practise teens, tens, mixed baht prices, units, cash, QR payments and questions from vendors. Compare the full and fast pronunciations of 21 and other prices in the twenties. Short forms are listening cues, not alternative written spellings. Browser voices may vary.
+- **Prices and shopping** — practise teens, tens, mixed baht prices, units, cash, QR payments and questions from vendors. Compare the full and fast pronunciations of 21 and other prices in the twenties. Short forms are listening cues, not alternative written spellings.
 - **Conversational pronouns** — hear examples of omitted pronouns, nickname self-reference and เรา meaning either “we” or informal “I”.
 - **Conversations · Buying fruit** — practise ordering, checking a total, responding to a bag offer and paying in cash or by QR. Ask for a slower repeat, reveal a model reply or switch to reading. Guided mode provides support. Challenge mode adds distractor tiles, price questions, substitutions, quantity changes, extra purchases and cash-only stalls. In the separate Bargaining scenario, ask once at a souvenir stall, then buy or walk away. Prices from 21 to 29 use the full pronunciation 80% of the time in Guided and 50% in Challenge. Replays preserve the selected pronunciation. Scarf prices vary from 80 to 300 baht; confirm the new total after a discount.
 - **Conversation rewards** — Completed conversations earn up to 10 XP in Guided or 20 XP in Challenge and Bargaining. Independent answers earn full credit, hints 75%, retries 50% and shown answers 0%. The total is rounded once. Repeats, slow audio and switching to reading cost nothing. Only assessed steps count toward XP; preferences such as taking a bag neither earn nor cost points. A clear substitution schedules the intended fruit, number or classifier for review. Word-order mistakes, ambiguous answers and unknown orders schedule the full construction. Progress uses the same guest storage, daily goal and account sync as lessons.
 - 🛒 **Real-life content for expats** — numbers & counting with classifiers, the market, ordering food, directions, and essential phrases.
-- 🔊 **Audio** — tap any word to hear it (browser text-to-speech).
+- 🔊 **Audio** — 863 MP3 clips generated with Google Cloud Text-to-Speech (Chirp 3 HD) are served on demand. Zephyr and Charon are the main voices, with selected alternate takes. Choose 1× or 0.75×; the setting is shared across exercises and saved in this browser. If a clip is missing or fails to load, the app tries browser speech synthesis when a Thai voice is available.
+  - Mobile browsers may block automatic playback. Tap the replay button to start audio manually. Playback on physical iPhones still needs verification.
+  - During a 15-minute audio pause, Letters keeps examples readable and disables playback until the timer expires or you choose **Resume audio**.
 - 🌗 **Light & dark themes** — warm "Refined Ember" palette, light by default, with a one-tap toggle.
 - 👤 **Accounts & friends** — email / Google sign-in, cloud-synced progress, and a friends leaderboard.
 - **Guest mode**: all lessons are available without signing up. Progress stays in the browser.
@@ -131,7 +133,9 @@ Deployed on Vercel — see [`DEPLOY.md`](DEPLOY.md). In short: set the two
 
 ## Roadmap
 
-- [ ] Recorded native Thai audio (replace browser TTS for accurate tones)
+- [x] Add prerecorded synthetic Thai speech, adjustable playback speed and a browser fallback
+- [ ] Verify audio on physical iPhones in Safari and Chrome
+- [ ] Evaluate recordings by native Thai speakers for selected examples
 - [x] Sentence-builder exercise (tap words into order)
 - [ ] Offline support / richer PWA install
 - [x] Restrict private profiles and expose a limited directory for friends

@@ -72,7 +72,7 @@ export const BUILDERS = [
   task("prices-4", "At the stall", "Eighty baht.", [word("n80","Amount"),word("baht","Currency")],"แปดสิบ is eight tens."),
   task("prices-5", "At the stall", "One hundred and fifty baht.", [word("n150","Amount"),word("baht","Currency")],"Say the hundreds before the tens."),
   task("shopping-1", "At a vegetable stall", "Half a kilo of tomatoes, please.", [want,word("tomato"),word("half_kilo","Weight")],"For produce sold by weight, put the weight after the item."),
-  task("shopping-2", "At checkout", "Can I pay in cash?", [word("pay","Verb"),word("cash"),part("ได้ไหม","dâi mǎi","can I?","Question")],"Put ได้ไหม after the action to ask if it is possible.",{question:true}),
+  task("shopping-2", "At checkout", "Can I pay in cash?", [word("pay","Verb"),word("cash"),part("ได้ไหม","dâai mǎi","can I?","Question")],"Put ได้ไหม after the action to ask if it is possible.",{question:true}),
   task("shopping-3", "At checkout", "How much is it altogether?", [word("total","Total"),part("กี่","gìi","how many","Question"),word("baht","Currency")],"กี่บาท asks how many baht. ทั้งหมด introduces the total.",{question:true}),
 
   task("food-1", "At a café", "One bottle of water, please.", [request,word("water"),part("หนึ่งขวด","nùeng khùat","one bottle","Quantity")],countTip),
@@ -93,7 +93,7 @@ export const BUILDERS = [
   task("market-2", "After lunch", "This one is very tasty.", [thisOne,word("delicious","Description"),very],"มาก follows the description."),
   task("places-1", "Making plans", "We're going to school today.", [we,go,word("school"),today],timeTip,{alternatives:[[3,0,1,2],[0,3,1,2]]}),
   task("transport-1", "Travel plans", "We're going by boat.", [we,go,part("โดย","dooi","by","Preposition"),word("boat")],"โดย introduces the mode of transport."),
-  task("restaurant-1", "Ordering food", "Please make it not spicy.", [request,part("แบบ","bàep","style","Specifier"),word("notspicy","Description")],"ขอแบบ ... asks for a particular version."),
+  task("restaurant-1", "Ordering food", "Please make it not spicy.", [request,part("แบบ","bàaep","style","Specifier"),word("notspicy","Description")],"ขอแบบ ... asks for a particular version."),
   task("restaurant-2", "At lunch", "May I have a fork, please?", [request,word("fork"),please],"ขอ ... หน่อย is a polite request, not a yes/no question."),
   task("directions-1", "In a taxi", "Please turn right here.", [part("เลี้ยว","líao","turn","Verb"),word("right","Direction"),part("ตรงนี้","dtrong níi","here","Location")],"Keep the turn and direction together.",{alternatives:[[2,0,1]]}),
   task("directions-2", "Finding a restaurant", "The restaurant is near the school.", [word("restaurant"),part("อยู่","yùu","is located","Verb"),word("near","Location"),word("school")],"อยู่ใกล้ links the place to the nearby landmark."),

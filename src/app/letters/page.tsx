@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import TopBar from "@/components/TopBar";
 import BottomNav from "@/components/BottomNav";
 import Quiz from "@/components/Quiz";
 import { useProgress } from "@/lib/progress";
 import { CONSONANTS, Letter, TONES, VOWELS } from "@/data/alphabet";
-import { speakThai } from "@/lib/exercises";
+import { WORD_BY_ID } from "@/data/words";
+import { speakThai, stopSpeech } from "@/lib/speech";
+import { useAudioMode } from "@/components/AudioMode";
 
 import { letterQuestions, toneQuestions } from "@/lib/letter-quiz";
 
@@ -17,6 +19,12 @@ export default function LettersPage() {
   const { state, hydrated } = useProgress();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(null);
+  const { muted } = useAudioMode();
+
+  // Stop reference audio before the incoming quiz starts its own prompt.
+  useLayoutEffect(() => {
+    if (mode === null) return stopSpeech;
+  }, [mode]);
 
   useEffect(() => {
     if (hydrated && (!state.name || !state.placed)) router.replace("/");
@@ -87,8 +95,9 @@ export default function LettersPage() {
           {TONES.map((t) => (
             <button
               key={t.id}
+              disabled={muted}
               onClick={() => speakThai(t.exampleThai)}
-              className="flex items-center gap-3 rounded-2xl border-2 border-line bg-surface px-4 py-3 text-left active:scale-[0.99]"
+              className="flex items-center gap-3 rounded-2xl border-2 border-line bg-surface px-4 py-3 text-left enabled:active:scale-[0.99] disabled:cursor-not-allowed disabled:border-dashed"
             >
               <span className="font-thai text-3xl font-bold">{t.exampleThai}</span>
               <div className="flex-1">
@@ -96,7 +105,7 @@ export default function LettersPage() {
                   {t.name} <span className="font-normal text-muted">· {t.thaiName}</span>
                 </p>
                 <p className="text-xs text-muted">{t.mark}</p>
-                <p className="text-xs text-muted">{t.exampleRoman} — {t.exampleEn} 🔊</p>
+                <p className="text-xs text-muted">{t.exampleRoman} — {t.exampleEn} {muted ? "🔇" : "🔊"}</p>
               </div>
             </button>
           ))}
@@ -108,6 +117,7 @@ export default function LettersPage() {
 }
 
 function PronunciationGuide() {
+  const { muted } = useAudioMode();
   return (
     <details className="mb-6 border-y border-line py-3">
       <summary className="cursor-pointer py-1 font-extrabold">Pronunciation Guide</summary>
@@ -117,13 +127,13 @@ function PronunciationGuide() {
           <p className="text-muted">No accent means mid tone. An accent marks the tone of the whole syllable, not stress. Hyphens separate syllables.</p>
           <div className="mt-2 divide-y divide-line">
             {TONES.map(tone => (
-              <button key={tone.id} type="button" onClick={() => speakThai(tone.exampleThai)}
-                className="grid w-full grid-cols-[3rem_4rem_1fr_auto] items-center py-1 text-left hover:bg-brand-soft"
+              <button key={tone.id} type="button" disabled={muted} onClick={() => speakThai(tone.exampleThai)}
+                className="grid w-full grid-cols-[3rem_4rem_1fr_auto] items-center py-1 text-left enabled:hover:bg-brand-soft disabled:cursor-not-allowed"
                 aria-label={`Play ${tone.name} tone: ${tone.exampleRoman}`}>
                 <span lang="th" className="font-thai text-xl leading-loose">{tone.exampleThai}</span>
                 <b>{tone.exampleRoman}</b>
                 <span>{tone.name}</span>
-                <span aria-hidden="true">🔊</span>
+                <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
               </button>
             ))}
           </div>
@@ -141,7 +151,29 @@ function PronunciationGuide() {
             <dt className="font-bold">aw / aaw</dt><dd>aw, as in saw</dd>
             <dt className="font-bold">oe / ooe</dt><dd>roughly like bird without the r</dd>
           </dl>
-          <p className="mt-2 text-muted">In ia, uea and ua, glide into ah in one syllable. Keep your lips unrounded for uea and start rounded for ua.</p>
+          <p className="mt-2 text-muted">In ia, uea and ua, glide into ah in one syllable. In <span lang="th">แบบ</span> (bàaep, style), hold the aae sound before closing your lips for p.</p>
+        </section>
+        <section>
+          <h2 className="font-bold">Compare ua, uea and uue</h2>
+          <div className="mt-2 divide-y divide-line">
+            {[
+              { word: WORD_BY_ID.head, sound: "ua", hint: "Round your lips for oo, then glide to ah." },
+              { word: WORD_BY_ID.stall_deal, sound: "uea", hint: "In the last syllable, start with unrounded lips and glide to ah." },
+              { word: WORD_BY_ID.hand, sound: "uue", hint: "Keep your lips unrounded and hold the sound. No glide." },
+            ].map(({ word, sound, hint }) => (
+              <button key={word.id} type="button" disabled={muted} onClick={() => speakThai(word.thai)}
+                className="grid w-full grid-cols-[3rem_1fr_auto] items-center gap-x-2 py-2 text-left enabled:hover:bg-brand-soft disabled:cursor-not-allowed"
+                aria-label={`Play ${sound}: ${word.roman}`}>
+                <b>{sound}</b>
+                <span>
+                  <span className="block font-thai text-xl leading-loose" lang="th">{word.thai}</span>
+                  <b>{word.roman}</b> · {word.en}
+                </span>
+                <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
+                <span className="col-span-3 text-muted">{hint}</span>
+              </button>
+            ))}
+          </div>
         </section>
         <section>
           <h2 className="font-bold">Listen for a puff of air</h2>
@@ -188,10 +220,12 @@ function Section({
 }
 
 function LetterCard({ l }: { l: Letter }) {
+  const { muted } = useAudioMode();
   return (
     <button
+      disabled={muted}
       onClick={() => speakThai(l.exampleThai)}
-      className="flex items-center gap-3 rounded-2xl border-2 border-line bg-surface px-3 py-2 text-left active:scale-[0.98]"
+      className="flex items-center gap-3 rounded-2xl border-2 border-line bg-surface px-3 py-2 text-left enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:border-dashed"
     >
       <span className="font-thai shrink-0 text-3xl font-bold leading-relaxed">{l.char}</span>
       <div className="min-w-0">
@@ -199,7 +233,7 @@ function LetterCard({ l }: { l: Letter }) {
         <p className="text-xs text-muted">{l.hint}</p>
         <p className="text-xs text-muted">
           <span lang="th" className="font-thai text-base leading-loose text-ink">{l.exampleThai}</span>{" "}
-          {l.exampleRoman} · {l.exampleEn}
+          {l.exampleRoman} · {l.exampleEn}{muted && <span aria-hidden="true"> 🔇</span>}
         </p>
       </div>
     </button>

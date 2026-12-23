@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Question, Scenario } from "@/lib/marketScenario";
 import type { Line, Result } from "@/lib/conversation";
 import { speakThai, stopSpeech } from "@/lib/speech";
+import { AudioSpeed } from "@/components/AudioSpeed";
 import { useAudioMode } from "./AudioMode";
 import { assessed, conversationReview, conversationXp } from "@/lib/conversationRewards";
 import { useProgress, type ReviewResult } from "@/lib/progress";
@@ -14,7 +15,7 @@ const link = "py-1 text-sm font-bold underline underline-offset-4";
 type Turn = { line: Line; buyer?: boolean };
 
 function Bubble({ line, buyer, play, hidden, locked, hint }: Turn & {
-  play?: (text: string, slow?: boolean) => void;
+  play?: (text: string) => void;
   hidden?: boolean;
   locked?: boolean;
   hint?: () => void;
@@ -38,7 +39,6 @@ function Bubble({ line, buyer, play, hidden, locked, hint }: Turn & {
       <div className="flex flex-wrap gap-x-3">
         {play && <>
           <button className={link} onClick={() => play(line.speech ?? line.thai)}>Play</button>
-          <button className={link} onClick={() => play(line.speech ?? line.thai, true)}>Slow</button>
         </>}
         {!hidden && <button className={link} aria-expanded={roman} onClick={() => {
           if (!roman) hint?.();
@@ -89,7 +89,7 @@ export default function MarketChat({ mission, exit, replay }: Props) {
   }, [audio, reading, finished, step]);
 
   function play(text: string, slow = false) {
-    speakThai(text, () => setFailed(true), slow ? 0.6 : 0.85);
+    speakThai(text, () => setFailed(true), slow ? 0.75 : undefined);
   }
 
   function append(line: Line) {
@@ -163,7 +163,10 @@ export default function MarketChat({ mission, exit, replay }: Props) {
             setQuiet(false);
           }}>Resume audio</button>
         </div> :
-        <button className={link} onClick={() => { mute(); setQuiet(true); }}>I can’t listen right now</button>}
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <button className={link} onClick={() => { mute(); setQuiet(true); }}>I can’t listen right now</button>
+          <AudioSpeed />
+        </div>}
     </header>
     <div ref={log} role="log" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
       {[...history, { line: current }].map((turn, i) => {

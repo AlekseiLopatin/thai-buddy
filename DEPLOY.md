@@ -1,60 +1,84 @@
 # Deploying Thai Buddy
 
-Recommended host: **Vercel** (built by the Next.js team; free Hobby tier).
-Before deploying, check [Supabase setup](SUPABASE_SETUP.md). Existing installations with
-private profiles need the XP migration before rollout. Reload older clients after the update.
-Set both variables before pushing to an auto-deploy branch.
+## Verify the release locally
 
-## Environment variables (set these in your host)
+Use a clean checkout of the intended release, not a working directory with
+untracked assets or a previous installation. The local reference environment
+is Node.js 24.13.0 and npm 11.6.2. Keep package.json and package-lock.json together.
 
-| Name | Value |
-|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | `https://kzlgdlygcioqmkyatsln.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | your publishable key (from `.env.local`) |
-
-> These are the same two values as `.env.local`. The publishable key is the public
-> browser key, so it's safe in client env vars. Never put the **service_role** key here.
-
----
-
-## Option A — Vercel CLI (fastest)
-
-From the `thai-buddy` folder, in your own terminal:
+For a guest-only check, leave both Supabase settings unset, including in the
+shell and local environment files. The build downloads fonts from Google Fonts.
 
 ```bash
-npx vercel login        # one-time: sign in via email/GitHub
-npx vercel              # creates the project, links it, deploys a preview
-# add env vars (paste the values above when prompted):
-npx vercel env add NEXT_PUBLIC_SUPABASE_URL production
-npx vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
-npx vercel --prod       # deploy to production
+npm ci
+npm run lint
+npm test
+npm run build
+npm run start -- -H 127.0.0.1 -p 3138
 ```
 
-(You can also add the env vars in the Vercel dashboard → Project → Settings →
-Environment Variables, then re-run `npx vercel --prod`.)
+In a second terminal, with Playwright Chromium installed, run:
 
-## Option B — GitHub + Vercel dashboard (no CLI)
+```bash
+npx playwright test tests/audio.spec.ts --workers=1
+npx playwright test --config=tests/playwright.sync.config.ts
+```
 
-1. Create an empty repo on GitHub (e.g. `thai-buddy`).
-2. Push this project:
-   ```bash
-   git remote add origin https://github.com/<you>/thai-buddy.git
-   git add -A && git commit -m "Thai Buddy app"
-   git branch -M main && git push -u origin main
-   ```
-3. In [vercel.com](https://vercel.com) → **Add New → Project** → import the repo.
-4. Add the two environment variables (table above) → **Deploy**.
+With Microsoft Edge installed, you can set PLAYWRIGHT_CHANNEL to msedge
+instead. The audio suite expects the local server on port 3138. The sync
+suite starts an isolated app and mock service on ports 3151 and 54399.
+Never point these tests at a live account or database.
 
----
+- If npm ci fails, stop and investigate the lockfile. Do not bypass the
+  check with force or legacy peer dependency options.
+- Confirm the recording tests pass and the release includes all 863 MP3s
+  under public/audio, both recording registries in src/lib and AudioSpeed.tsx.
+  Playback uses packaged files; no speech generation credentials are needed.
+- Review git status --short, then stage only explicitly approved paths.
+  Check git diff --cached --stat and git diff --cached --check before committing.
+  Keep local audits, credentials, environment files and unrelated edits out of the release.
 
-## After the first deploy — point Supabase at your live URL
+## Configure Vercel
 
-In the Supabase dashboard → **Authentication → URL Configuration**:
-- **Site URL**: `https://<your-app>.vercel.app`
-- **Redirect URLs**: allow both `/auth/callback` and `/auth/callback?next=/reset-password`
-  on the deployed origin and `http://localhost:3000`.
+Use the existing linked project. For a new installation, import the repository
+and choose the directory containing package.json as the project root.
+Check the Next.js preset, Node.js 24.x, install command (npm ci) and build
+command (npm run build) in [build settings](https://vercel.com/docs/deployments/configure-a-build).
+Check the configured [production branch](https://vercel.com/docs/deployments/git)
+before pushing: a push to that branch can publish immediately.
 
-For Google sign-in add the deployed origin to the OAuth client's JavaScript origins.
-The OAuth redirect URI remains `https://<project-ref>.supabase.co/auth/v1/callback`.
+For account features, follow [Supabase setup](SUPABASE_SETUP.md) first.
+Existing installations with private profiles need the XP migration before rollout.
+Use the URL and public browser key from the **same** project for each environment.
 
-That's it — your app is live with accounts, cloud sync, and friends.
+| Variable | Example only |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `sb_publishable_<public-key>` |
+
+The application reads the ANON_KEY variable name even for a publishable key.
+Never use a service role key, secret key or OAuth client secret here.
+For local account testing only, put the values in an untracked .env.local.
+
+Set the pair under the project's [Environment Variables](https://vercel.com/docs/environment-variables/managing-environment-variables)
+for Production before building. Use an isolated project for Preview or leave
+both values unset for guest-only previews. Changes apply to new deployments,
+not existing builds.
+
+## Authentication and rollout
+
+Set the Supabase Auth Site URL to the intended live origin. Allow the following
+redirect URLs for each trusted origin (including http://localhost:3000 for
+local account testing):
+
+- `<origin>/auth/callback`
+- `<origin>/auth/callback?next=/reset-password`
+
+For Google sign-in, add the app origin to the OAuth client's JavaScript
+origins. Use `https://<project-ref>.supabase.co/auth/v1/callback` as the
+Google redirect URI, not the app callback.
+
+Only after release approval, deploy the reviewed revision. Verify the deployed
+commit and build logs. Reload older clients, then check guest access, audio
+replay and speed, and account access where configured. Verify playback on
+physical iPhones in Safari and Chrome before claiming mobile compatibility.

@@ -9,6 +9,7 @@ import { count, makeTest, nextStep, type Outcome, type Question } from "@/lib/di
 import { displayThai } from "@/lib/polite";
 import { useProgress } from "@/lib/progress";
 import { speakThai, stopSpeech } from "@/lib/speech";
+import { AudioSpeed } from "@/components/AudioSpeed";
 import type { Gender, Level } from "@/lib/types";
 
 const primary = "btn-3d w-full rounded-2xl border-brand-dark bg-brand px-5 py-3 font-bold text-on-accent";
@@ -101,6 +102,7 @@ function Item({ q, gender, onNext }: { q: Question; gender: Gender; onNext: (ans
               setFailed(false);
               speakThai(answer.thai, () => setFailed(true));
             }}>Play audio</button>
+            <AudioSpeed />
             {!outcome && (failed || skip ? (
               <div className="flex flex-wrap justify-center gap-3 text-sm">
                 {failed && <p role="alert" className="w-full">Thai audio is unavailable.</p>}
