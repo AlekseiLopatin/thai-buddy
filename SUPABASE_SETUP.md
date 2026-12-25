@@ -1,10 +1,11 @@
-# Supabase setup (auth + friends)
+# Supabase setup (auth, friends and feedback)
 
-> **New project:** run only [setup.sql](supabase/setup.sql), once, before the first signup.
-> **Existing private profiles** (including earlier versions of setup.sql): apply only
+> **New project:** run [setup.sql](supabase/setup.sql) once before the first signup.
+> **Existing private profiles:** if profiles.xp_sessions is missing, apply
 > [20261217_xp_sessions.sql](supabase/migrations/20261217_xp_sessions.sql) as database owner.
 > **Legacy schema.sql without public_profiles:** apply [the privacy migration](supabase/migrations/20261216_progress_friends.sql)
 > first, then the XP migration.
+> **All installations:** complete the separate feedback step in section 3 below.
 > Never rerun the old schema afterwards: it would reopen private profile reads.
 > Do not deploy this client against the old policies or keep older clients writing during rollout.
 > Back up before any live change. Verify on a separate test project first.
@@ -37,7 +38,15 @@ The app runs in **local mode** until you do this. Takes ~5 minutes.
 2. **Fresh databases only:** paste all of [`supabase/setup.sql`](supabase/setup.sql) and click **Run** once.
    This creates `profiles` + `friendships`, row-level-security policies, and a
    trigger that makes a profile row automatically on signup.
-3. Confirm that `profiles`, `friendships` and the `public_profiles` view exist. For a fresh install, verify `profiles.xp_sessions` exists. No additional migration is needed.
+3. Confirm that `profiles`, `friendships`, the `public_profiles` view and `profiles.xp_sessions` exist.
+4. **New and existing databases:** if not already applied, run
+   [20261224_feedback.sql](supabase/migrations/20261224_feedback.sql) in a separate query as the database owner.
+   It creates `public.feedback_reports` and `public.submit_feedback(uuid,text,text,text)`.
+   Do not rerun the base schema on an existing database.
+5. On a test project, submit a guest report from an exercise and account feedback
+   from Profile. Check the two rows in Table Editor as the owner. Only the exercise
+   report should have an `exercise_id`. Clients can submit via the function, not
+   read or edit the inbox. Without Supabase configuration, feedback is unavailable.
 
 ## 4. Auth settings
 - Enable email and password sign-in and email confirmation.

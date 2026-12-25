@@ -37,7 +37,9 @@ test("two independent browsers merge completed conversations once", async ({brow
     await page.locator("input[type=email]").fill(user.email);
     await page.locator("input[type=password]").fill("local-test-only");
     await page.locator("form button[type=submit]").click();
+    await page.waitForURL("**/learn", {waitUntil:"domcontentloaded"});
     await page.getByRole("link",{name:/Conversations/}).click();
+    await page.waitForURL("**/conversations", {waitUntil:"domcontentloaded"});
     await expect(page.getByRole("button",{name:"Bargaining"})).toBeVisible();
   }
 
@@ -55,6 +57,19 @@ test("two independent browsers merge completed conversations once", async ({brow
   try {
     await signIn(first);
     await signIn(second);
+    await first.goto(baseURL + "/profile");
+    let feedback;
+    await first.route("http://127.0.0.1:54399/rest/v1/rpc/submit_feedback", route => {
+      feedback = route.request().postDataJSON();
+      return route.fulfill({status:204, headers:{"access-control-allow-origin":"*"}});
+    });
+    await first.getByRole("button", {name:"Feedback", exact:true}).click();
+    await first.getByLabel("Category").selectOption("suggestion");
+    await first.getByLabel("Message").fill("More examples");
+    await first.getByRole("button",{name:"Send feedback"}).click();
+    await expect(first.getByText("Thank you for your feedback!")).toBeVisible();
+    expect(feedback).toEqual({p_id:expect.any(String),p_category:"suggestion",p_message:"More examples",p_exercise:null});
+    await first.goto(baseURL + "/conversations");
     await complete(first);
     await expect.poll(()=>row.xp).toBe(20);
     await complete(second);

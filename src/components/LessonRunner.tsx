@@ -1,5 +1,6 @@
 "use client";
 
+import Feedback from "@/components/Feedback";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Exercise, lessonStats, pairRetries, replaceListening, retryLater, sessionExercises, skillOf } from "@/lib/exercises";
@@ -65,6 +66,7 @@ export default function LessonRunner({
   const total = queue.length + builders.length;
   const builder = builders[pos - queue.length];
   const ex = queue[pos];
+  const context = reviewAt !== undefined ? "review" : "lesson:" + lessonId;
 
   const teachingText = phase === "teach" ? displayThai(words[teachIdx], gender).thai : null;
   const listening = phase === "quiz" && !done && !checked && !builder && skillOf(ex.kind) === "listening";
@@ -91,7 +93,7 @@ export default function LessonRunner({
     const d = displayThai(w, gender);
     const last = teachIdx >= words.length - 1;
     return (
-      <Shell title={title} top={<TeachProgress idx={teachIdx} total={words.length} />}>
+      <Shell title={title} exercise={context + ":teach:" + w.id} top={<TeachProgress idx={teachIdx} total={words.length} />}>
         <div className="flex flex-1 flex-col items-center justify-center gap-6">
           <p className="text-sm font-bold uppercase tracking-wide text-muted">New word</p>
           <button
@@ -172,7 +174,7 @@ export default function LessonRunner({
 
   if (builder) {
     return (
-      <Shell title={title} top={<TeachProgress idx={pos} total={total} />} onExit={() => router.replace("/learn")}>
+      <Shell title={title} exercise={context + ":" + builder.id} top={<TeachProgress idx={pos} total={total} />} onExit={() => router.replace("/learn")}>
         <BuildSentence key={builder.id} task={builder} gender={gender} onFinish={result => {
           const updated = [...results, result];
           setResults(updated);
@@ -221,6 +223,7 @@ export default function LessonRunner({
   return (
     <Shell
       title={title}
+      exercise={context + ":" + ex.kind + ":" + (ex.kind === "pairs" ? ex.options.map(w => w.id).join(",") : ex.word.id)}
       top={
         <div className="h-4 flex-1 overflow-hidden rounded-full bg-line">
           <div
@@ -435,11 +438,13 @@ function Options({
 
 function Shell({
   title,
+  exercise,
   top,
   onExit,
   children,
 }: {
   title: string;
+  exercise: string;
   top: React.ReactNode;
   onExit?: () => void;
   children: React.ReactNode;
@@ -455,6 +460,7 @@ function Shell({
           ✕
         </button>
         {top}
+        <Feedback key={exercise} exercise={exercise} />
       </div>
       <MuteNotice />
       <p className="mx-auto mt-1 w-full max-w-xl px-5 text-xs font-bold uppercase tracking-wide text-muted">

@@ -1,5 +1,6 @@
 "use client";
 
+import Feedback from "@/components/Feedback";
 import { useEffect, useState } from "react";
 import { TONES } from "@/data/alphabet";
 import type { QuizQuestion } from "@/lib/letter-quiz";
@@ -100,9 +101,10 @@ export default function Quiz({ title, lessonId, questions, onExit, onFinish }: {
 
   return (
     <div className="mx-auto flex min-h-svh max-w-xl flex-col">
-      <header className="flex items-center gap-4 px-5 py-3 font-bold">
+      <header className="flex flex-wrap items-center gap-2 px-4 py-3 font-bold">
         <button onClick={onExit} className="p-2 text-xl text-muted" aria-label="Exit">✕</button>
         <span className="mr-auto">{title}</span>
+        <Feedback key={pos} exercise={lessonId + ":" + example.id + ":" + example.exampleThai} />
         <span>{pos < questions.length ? (pos + 1) + " / " + questions.length : "Retry"}</span>
       </header>
       <MuteNotice />

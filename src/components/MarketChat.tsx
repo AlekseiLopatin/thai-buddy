@@ -1,5 +1,6 @@
 "use client";
 
+import Feedback from "@/components/Feedback";
 import { useEffect, useRef, useState } from "react";
 import type { Question, Scenario } from "@/lib/marketScenario";
 import type { Line, Result } from "@/lib/conversation";
@@ -149,9 +150,10 @@ export default function MarketChat({ mission, exit, replay }: Props) {
 
   return <main className="mx-auto flex h-dvh max-w-xl flex-col">
     <header className="border-b border-line bg-surface px-4 py-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
         <button className={link} onClick={exit}>‹ Conversations</button>
         <span className="text-xs font-bold text-muted">{mission.mode} · {step}/{steps.length}</span>
+        <Feedback key={step} exercise={`market:${mission.mode}:${step}:${question?.target ?? "closing"}`} />
       </div>
       <h1 className="my-1 font-extrabold">{icon} {title}</h1>
       {failed ? <p role="status" className="text-sm">Thai audio unavailable · Reading mode</p> :

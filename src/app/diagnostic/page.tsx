@@ -1,5 +1,6 @@
 "use client";
 
+import Feedback from "@/components/Feedback";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -56,8 +57,9 @@ export default function Diagnostic() {
 
   return (
     <main className="mx-auto flex min-h-svh max-w-xl flex-col gap-4 px-5 py-5">
-      <div className="flex justify-between text-sm font-bold text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-muted">
         <span>Question {answers.length + 1} · Up to 15</span>
+        <Feedback key={answers.length} exercise={`diagnostic:${step.block}:${step.index}:${test[step.block][step.index].word.id}`} />
         <Link href={state.placed ? "/profile" : "/"}>Exit</Link>
       </div>
       {!answers.length && <p className="text-center text-sm text-muted">Not sure? Choose “I don&apos;t know” instead of guessing.</p>}

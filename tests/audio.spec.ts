@@ -44,6 +44,19 @@ async function openReview(page: Page, speech = true, recordings = false) {
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+test("without cloud configuration feedback is unavailable before typing", async ({page}) => {
+  await openReview(page);
+  for (const name of ["Report issue", "Feedback"]) {
+    if (name === "Feedback") await page.goto(origin + "/profile");
+    await button(page, name).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Feedback is unavailable in this version.");
+    await expect(dialog.locator("form")).toHaveCount(0);
+    await button(page, "Close").click();
+    await expect(dialog).not.toBeVisible();
+  }
+});
+
 async function trackPlayback(page: Page) {
   await page.addInitScript(() => {
     const play = HTMLMediaElement.prototype.play;

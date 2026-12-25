@@ -47,8 +47,12 @@ command (npm run build) in [build settings](https://vercel.com/docs/deployments/
 Check the configured [production branch](https://vercel.com/docs/deployments/git)
 before pushing: a push to that branch can publish immediately.
 
-For account features, follow [Supabase setup](SUPABASE_SETUP.md) first.
-Existing installations with private profiles need the XP migration before rollout.
+For accounts and feedback, follow [Supabase setup](SUPABASE_SETUP.md) first.
+Check the profile and XP prerequisites, then apply the separate
+[feedback migration](supabase/migrations/20261224_feedback.sql) to new and
+existing databases before rollout, unless already applied. The base setup
+alone does not install the feedback function. Verify guest and signed-in
+submissions in an isolated test project before publishing.
 Use the URL and public browser key from the **same** project for each environment.
 
 | Variable | Example only |
@@ -62,7 +66,7 @@ For local account testing only, put the values in an untracked .env.local.
 
 Set the pair under the project's [Environment Variables](https://vercel.com/docs/environment-variables/managing-environment-variables)
 for Production before building. Use an isolated project for Preview or leave
-both values unset for guest-only previews. Changes apply to new deployments,
+both values unset for guest-only previews without feedback. Changes apply to new deployments,
 not existing builds.
 
 ## Authentication and rollout

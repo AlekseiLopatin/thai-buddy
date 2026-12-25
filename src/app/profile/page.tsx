@@ -1,5 +1,6 @@
 "use client";
 
+import Feedback from "@/components/Feedback";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -66,6 +67,7 @@ export default function Profile() {
         </div>
 
         <div className="flex flex-col gap-3">
+          <Feedback />
           <Link className="rounded-2xl border-2 border-line bg-surface px-6 py-3 text-center font-bold" href="/diagnostic">
             Retake placement test
           </Link>
